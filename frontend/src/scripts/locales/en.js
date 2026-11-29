@@ -3,6 +3,7 @@ export default {
     connection_error: "Connection error",
     home_loading:"home Sweet Home",
     geo_loading:"Loading geodata...",
+    no_geo:"Geolocation data is unavailable — location weather is not loaded.",
     retry: "Retry",
     enter_the_laboratory: "Entering the Laboratory...",
     enter_the_jackpot: "Entering Jackpot...",
