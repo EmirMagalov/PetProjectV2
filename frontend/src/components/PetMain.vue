@@ -240,16 +240,19 @@ let clockInterval = null;
 
 
 const isFetchingWeather = ref(false);
+const hasCheckedWeather = ref(false);
 const geoDismissed = ref(false);
 
 const showGeoOverlay = computed(() => {
   if (isLoading.value || geoDismissed.value) return false;
+  if (weatherData.value) return false;
+  if (geoPermissionState.value === "denied") return false;
 
-  // Пока разрешение на этапе prompt — держим окошко открытым, пока пользователь не примет решение
-  if (geoPermissionState.value === "prompt") return true;
+  // Держим оверлей пока идёт запрос или пока ещё не было ни одной проверки и статус 'prompt'
+  if (isFetchingWeather.value) return true;
+  if (!hasCheckedWeather.value && geoPermissionState.value === "prompt") return true;
 
-  // Если уже разрешено (или permissions API недоступен) — держим, пока идёт fetchWeather()
-  return isFetchingWeather.value;
+  return false;
 });
 
 // Как только разрешение явно отклонили — сразу убираем окошко
@@ -339,8 +342,8 @@ onMounted(async () => {
   } catch (err) {
   } finally {
     isFetchingWeather.value = false;
+    hasCheckedWeather.value = true;
   }
-  console.log(weatherData.value)
 })
 
 onUnmounted(() => {
