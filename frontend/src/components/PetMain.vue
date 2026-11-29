@@ -573,7 +573,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
                     class="flex border-7 border-white  flex-col gap-1.5 px-1.5 py-1 rounded-[3px] bg-emerald-500/35 text-emerald-950  shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
                 >
     <span class="text-[9.5px] text-black">
-      {{ Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + '°C' : '' }}
+      {{ Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + ' °C' : '' }}
     </span>
                   <span class="text-[9px] text-black">
       {{ Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("kph") : '' }}
