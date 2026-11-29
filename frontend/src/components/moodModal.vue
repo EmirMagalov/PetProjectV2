@@ -97,7 +97,9 @@ const activeTab = ref("entry");
 const step = ref("mood");
 const selectedMoodState = ref(null);
 const selectedEmotion = ref(null);
+const noteText = ref("");
 const isSubmitting = ref(false);
+const deletingLogId = ref(null);
 const submitError = ref("");
 let stepTimer = null;
 
@@ -260,6 +262,47 @@ const formattedClientRecordedAt = computed(() => {
   return `${formattedSelectedDate.value} ${selectedTime.value}`;
 });
 
+function buildEntryView(rawEntry, fallbackId = 0) {
+  const state = rawEntry?.state || null;
+  const emotion = rawEntry?.emotion || null;
+  const moodObj = state ? moodItems.value.find((m) => m.state === state) || null : null;
+  const emotionObj = emotion ? emotionItems.value.find((e) => e.value === emotion) || null : null;
+  const rawDate = rawEntry?.recorded_at_client || rawEntry?.client_recorded_at || null;
+  const note = typeof rawEntry?.note === "string" ? rawEntry.note.trim() : "";
+
+  return {
+    id: rawEntry?.id ?? fallbackId,
+    moodItem: moodObj,
+    moodLabel: moodObj ? moodObj.label : state || "—",
+    emotionItem: emotionObj,
+    emotionLabel: emotionObj ? emotionObj.label : emotion || "—",
+    recordedAt: rawDate ? formatDisplayDate(rawDate) : `${formattedSelectedDate.value} ${selectedTime.value}`,
+    note,
+  };
+}
+
+const moodHistoryEntries = computed(() => {
+  const logs = Array.isArray(moodStats.value?.logs) ? moodStats.value.logs : [];
+  if (logs.length > 0) {
+    return logs.map((entry, idx) => buildEntryView(entry, idx));
+  }
+  if (activeMoodItem.value || moodStats.value?.state) {
+    return [
+      buildEntryView(
+          {
+            id: moodStats.value?.id ?? "current",
+            state: activeMoodState.value,
+            emotion: activeEmotionValue.value,
+            client_recorded_at: moodStats.value?.client_recorded_at,
+            note: moodStats.value?.note,
+          },
+          "current"
+      ),
+    ];
+  }
+  return [];
+});
+
 const totalMoodCount = computed(() =>
     moodStatsRows.value.reduce((acc, row) => acc + row.count, 0)
 );
@@ -301,9 +344,11 @@ function resetModalState() {
   step.value = "mood";
   selectedMoodState.value = null;
   selectedEmotion.value = null;
+  noteText.value = "";
   submitError.value = "";
   statsError.value = "";
   isSubmitting.value = false;
+  deletingLogId.value = null;
   showCalendar.value = false;
   showTimePicker.value = false;
 }
@@ -430,6 +475,7 @@ function selectMood(state) {
   if (isSubmitting.value) return;
   clearStepTimer();
   selectedMoodState.value = state;
+  selectedEmotion.value = null;
   submitError.value = "";
   stepTimer = setTimeout(() => {
     step.value = "emotion";
@@ -441,6 +487,12 @@ function backToMood() {
   clearStepTimer();
   submitError.value = "";
   step.value = "mood";
+}
+
+function selectEmotion(emotionValue) {
+  if (isSubmitting.value) return;
+  selectedEmotion.value = emotionValue;
+  submitError.value = "";
 }
 
 function resolveTgId() {
@@ -500,7 +552,7 @@ async function fetchStats({ force = false } = {}) {
 }
 
 function switchTab(tab) {
-  if (isSubmitting.value) return;
+  if (isSubmitting.value || deletingLogId.value !== null) return;
   showCalendar.value = false;
   showTimePicker.value = false;
   activeTab.value = tab;
@@ -509,8 +561,8 @@ function switchTab(tab) {
   }
 }
 
-async function selectEmotionAndSubmit(emotionValue) {
-  if (isSubmitting.value || !selectedMoodState.value) return;
+async function saveMoodEntry() {
+  if (isSubmitting.value || !selectedMoodState.value || !selectedEmotion.value) return;
 
   const userId = resolveTgId();
   if (!userId) {
@@ -518,9 +570,11 @@ async function selectEmotionAndSubmit(emotionValue) {
     return;
   }
 
-  selectedEmotion.value = emotionValue;
+  const emotionValue = selectedEmotion.value;
   isSubmitting.value = true;
   submitError.value = "";
+
+  const trimmedNote = noteText.value.trim();
 
   try {
     const response = await axios.post(`${API_URL}/mood`, null, {
@@ -529,6 +583,7 @@ async function selectEmotionAndSubmit(emotionValue) {
         state: selectedMoodState.value,
         emotion: emotionValue,
         client_time: clientDateTime.value,
+        ...(trimmedNote ? { note: trimmedNote } : {}),
       },
     });
 
@@ -550,6 +605,10 @@ async function selectEmotionAndSubmit(emotionValue) {
       gameData.user_mood = selectedMoodState.value;
     }
 
+    await fetchStats({ force: true });
+
+    noteText.value = "";
+    selectedEmotion.value = null;
     activeTab.value = "stats";
     step.value = "mood";
     selectedMoodState.value = null;
@@ -558,6 +617,47 @@ async function selectEmotionAndSubmit(emotionValue) {
         err?.response?.data?.detail || err?.message || t("mood.submit_error");
   } finally {
     isSubmitting.value = false;
+  }
+}
+
+async function deleteMoodEntry(entryId) {
+  if (isSubmitting.value || deletingLogId.value !== null || entryId == null) return;
+
+  const userId = resolveTgId();
+  if (!userId) {
+    submitError.value = t("mood.tg_id_not_found");
+    return;
+  }
+
+  if (entryId === "current" && (!Array.isArray(moodStats.value?.logs) || moodStats.value.logs.length === 0)) {
+    moodStats.value = null;
+    statsCache.delete(userId);
+    return;
+  }
+
+  deletingLogId.value = entryId;
+  submitError.value = "";
+
+  try {
+    const response = await axios.delete(`${API_URL}/mood/logs/${entryId}`, {
+      params: { tg_id: userId },
+    });
+
+    if (response.data && typeof response.data === "object") {
+      moodStats.value = response.data;
+      statsCache.set(userId, {
+        data: response.data,
+        fetchedAt: Date.now(),
+      });
+      syncMoodTime(response.data?.updated_at ?? 0);
+    } else {
+      await fetchStats({ force: true });
+    }
+  } catch (err) {
+    submitError.value =
+        err?.response?.data?.detail || err?.message || t("mood.delete_error");
+  } finally {
+    deletingLogId.value = null;
   }
 }
 </script>
@@ -574,7 +674,7 @@ async function selectEmotionAndSubmit(emotionValue) {
         >
           <button
               type="button"
-              :disabled="isSubmitting"
+              :disabled="isSubmitting || deletingLogId !== null"
               @click="closeMoodModal"
               aria-label="Close"
               class="absolute top-2 right-3 text-3xl leading-none text-red-600 font-bold hover:text-red-800 transition-colors cursor-pointer disabled:opacity-50"
@@ -619,7 +719,7 @@ async function selectEmotionAndSubmit(emotionValue) {
             >
               <span class="text-xl text-center font-bold text-amber-950 shrink-0">{{ $t("mood.question") }}</span>
 
-              <div ref="pickerWrapperRef" class="grid grid-cols-2 gap-2 w-full shrink-0 relative mb-10">
+              <div ref="pickerWrapperRef" class="grid grid-cols-2 gap-2 w-full shrink-0 relative mb-2">
                 <div class="flex flex-col gap-1 min-w-0">
                   <span class="text-[11px] font-bold text-amber-900">{{ $t("mood.date") }}</span>
                   <button
@@ -803,31 +903,59 @@ async function selectEmotionAndSubmit(emotionValue) {
                   </button>
                 </div>
               </div>
-              <div v-show="activeMoodItem" class="mt-auto bg-white rounded-2xl px-3 py-2 border border-amber-200 flex flex-col gap-1 shrink-0">
-                <div class="flex items-center justify-between text-[11px] gap-2">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <img
-                        v-if="activeMoodItem"
-                        :src="activeMoodItem.image"
-                        :alt="formattedLastMood"
-                        class="w-13 h-13 object-contain shrink-0"
-                    />
-                    <div class="flex flex-col gap-2 min-w-0">
-                      <span class="font-semibold text-gray-700 truncate tabular-nums">{{ formattedClientRecordedAt }}</span>
-                      <span class="font-bold text-gray-900 truncate text-lg">{{ formattedLastMood }}</span>
-                    </div>
-                  </div>
-                </div>
 
-                <div class="self-end w-fit inline-flex items-center text-[11px] border border-black/30 rounded-2xl px-2 py-0.5 gap-2">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <img
-                        v-if="activeEmotionItem"
-                        :src="activeEmotionItem.image"
-                        :alt="formattedLastEmotion"
-                        class="w-4 h-4 object-contain shrink-0"
-                    />
-                    <span class="font-bold text-gray-900 truncate">{{ formattedLastEmotion }}</span>
+              <p v-if="submitError" class="text-[11px] font-semibold text-red-600 text-center shrink-0">
+                {{ submitError }}
+              </p>
+
+              <!-- Все записи: внизу слева скроллящаяся заметка, справа бейдж эмоции -->
+              <div v-if="moodHistoryEntries.length > 0" class="mt-auto flex flex-col gap-2 shrink-0">
+                <div
+                    v-for="entry in moodHistoryEntries"
+                    :key="entry.id"
+                    class="bg-white rounded-2xl px-3 py-2 border border-amber-200 flex flex-col gap-1 shrink-0 min-w-0"
+                >
+                  <div class="flex items-start justify-between text-[11px] gap-2 min-w-0">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <img
+                          v-if="entry.moodItem"
+                          :src="entry.moodItem.image"
+                          :alt="entry.moodLabel"
+                          class="w-13 h-13 object-contain shrink-0"
+                      />
+                      <div class="flex flex-col gap-1 min-w-0">
+                        <span class="font-semibold text-gray-700 truncate tabular-nums">{{ entry.recordedAt }}</span>
+                        <span class="font-bold text-gray-900 truncate text-lg">{{ entry.moodLabel }}</span>
+                      </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        :disabled="isSubmitting || deletingLogId === entry.id"
+                        @click="deleteMoodEntry(entry.id)"
+                        :aria-label="$t('mood.delete')"
+                        class="text-xs font-bold text-red-500 hover:text-red-700 px-1.5 py-0.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div class="flex items-end justify-between gap-2 min-w-0 mt-0.5">
+                    <div class="flex-1 min-w-0 max-h-16 overflow-y-auto pr-1 text-[11px] text-gray-700 leading-snug break-words whitespace-pre-line">
+                      <span v-if="entry.note">{{ entry.note }}</span>
+                    </div>
+
+                    <div class="self-end w-fit inline-flex items-center text-[11px] border border-black/30 rounded-2xl px-2 py-0.5 gap-2 shrink-0">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <img
+                            v-if="entry.emotionItem"
+                            :src="entry.emotionItem.image"
+                            :alt="entry.emotionLabel"
+                            class="w-4 h-4 object-contain shrink-0"
+                        />
+                        <span class="font-bold text-gray-900 truncate">{{ entry.emotionLabel }}</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -838,29 +966,41 @@ async function selectEmotionAndSubmit(emotionValue) {
                 v-else
                 class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-start gap-2 w-full pr-0.5"
             >
-              <div class="flex items-center justify-between w-full shrink-0 py-0.5">
+              <div class="flex items-center justify-between gap-1 w-full shrink-0 py-0.5">
+                <div class="flex items-center gap-1 min-w-0">
+                  <button
+                      type="button"
+                      :disabled="isSubmitting"
+                      @click="backToMood"
+                      class="text-xs font-bold text-amber-900 hover:underline cursor-pointer disabled:opacity-40 shrink-0"
+                  >
+                    ‹ {{ $t("mood.back") }}
+                  </button>
+                  <img
+                      v-if="selectedMoodState"
+                      class="w-7 h-7 object-contain shrink-0"
+                      :src="`/mood/emoji/${selectedMoodState.trim().replace(/\s+/g, '_')}_mood.webp?v=${APP_VERSION}`"
+                      alt=""
+                  />
+                </div>
+
                 <button
                     type="button"
-                    :disabled="isSubmitting"
-                    @click="backToMood"
-                    class="text-xs font-bold text-amber-900 hover:underline cursor-pointer disabled:opacity-40 shrink-0"
+                    :disabled="isSubmitting || !selectedEmotion"
+                    @click="saveMoodEntry"
+                    class="px-2.5 py-1 rounded-xl bg-green-400 hover:bg-green-500 text-gray-900 font-bold text-[14px] transition-colors active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                 >
-                  ‹ {{ $t("mood.back") }}
+                  {{ $t("mood.save") }}
                 </button>
-                <div class="flex items-center justify-center gap-1">
-                  <img class="w-8" :src="`/mood/emoji/${selectedMoodState}_mood.webp?v=${APP_VERSION}`" alt="">
-                  <span class="text-sm font-bold text-amber-950 text-center">{{ $t("mood.select_emotion") }}</span>
-                  <span class="w-12 shrink-0"></span>
-                </div>
               </div>
-
+              <span class="text-xs font-bold text-amber-950">{{ $t("mood.select_emotion") }}</span>
               <div class="grid grid-cols-2 gap-1.5 w-full shrink-0">
                 <button
                     v-for="emo in emotionItems"
                     :key="emo.value"
                     type="button"
                     :disabled="isSubmitting"
-                    @click="selectEmotionAndSubmit(emo.value)"
+                    @click="selectEmotion(emo.value)"
                     :class="[
                     'flex flex-col items-center justify-center gap-1 p-1.5 rounded-xl border text-center transition active:scale-95 cursor-pointer disabled:opacity-50 min-w-0',
                     selectedEmotion === emo.value
@@ -873,6 +1013,19 @@ async function selectEmotionAndSubmit(emotionValue) {
                     {{ emo.label }}
                   </span>
                 </button>
+              </div>
+
+              <!-- Поле заметки внизу шага эмоций -->
+              <div class="w-full shrink-0 mt-1">
+                <span class="text-xs font-bold text-amber-950">{{ $t("mood.note") }}</span>
+                <textarea
+                    v-model="noteText"
+                    :disabled="isSubmitting"
+                    rows="5"
+                    maxlength="1000"
+                    :placeholder="$t('mood.note_placeholder')"
+                    class="w-full px-2.5 py-1.5 rounded-xl bg-white border border-amber-300 focus:border-green-500 focus:outline-none text-xs text-gray-800 placeholder:text-gray-400 resize-none disabled:opacity-50"
+                />
               </div>
 
               <p v-if="submitError" class="text-[11px] font-semibold text-red-600 text-center shrink-0">

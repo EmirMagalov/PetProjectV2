@@ -32,6 +32,7 @@ class Mood(models.Model):
         on_delete=fields.CASCADE,
         related_name="mood",
     )
+    note = fields.TextField(null=True, default=None)
     state = fields.CharField(max_length=32, default="good")
     emotion = fields.CharField(max_length=32, null=True, default=None)
     counts = fields.JSONField(default=get_fresh_mood_counts)
@@ -50,6 +51,7 @@ class MoodLog(models.Model):
         on_delete=fields.CASCADE,
         related_name="logs",
     )
+    note = fields.TextField(null=True, default=None)
     state = fields.CharField(max_length=32)
     emotion = fields.CharField(max_length=32, null=True, default=None)
     recorded_at_client = fields.CharField(max_length=64)
