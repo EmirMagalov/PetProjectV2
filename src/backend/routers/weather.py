@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 weather_router = APIRouter(prefix="/api", tags=["api"])
 
 WEATHER_CACHE: dict[tuple[float, float], tuple[float, dict]] = {}
-WEATHER_TTL_SECONDS = 1800  # 30 минут
+WEATHER_TTL_SECONDS = 2100 # 35 минут
 
 
 @weather_router.get("/weather")
@@ -50,4 +50,5 @@ async def get_weather(lat: float, lon: float):
     }
 
     WEATHER_CACHE[cache_key] = (now, payload)
+    print({**payload})
     return {**payload, "cached": False}

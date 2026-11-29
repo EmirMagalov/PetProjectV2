@@ -16,7 +16,7 @@ import i18n from "@/scripts/locales/i18n.js";
 import {
   isBadMood, gameData, blink, statusShower, statusFoam,
   location, tutorialStep, activeStatus, colorFoam, isTutorialCompleted,
-  showStatus,scale, isShopOpen
+  showStatus, scale, isShopOpen
 } from "@/scripts/useGameStore.js";
 import {
   addCoin, comboClicks,
@@ -39,6 +39,7 @@ import Character from "@/components/Character.vue";
 import CharacterBedRoom from "@/components/CharacterBedRoom.vue";
 import HeaderModalMenu from "@/components/HeaderModalMenu.vue";
 import MoodModal from "@/components/moodModal.vue";
+import {fetchWeather, geoPermissionState, resetGeoSkip, skipGeo, weatherData, weatherFlags} from "@/scripts/weather.js";
 
 let blinkInterval = null
 let lookInterval = null
@@ -51,6 +52,7 @@ const isLoading = ref(true);
 
 const BASE_WIDTH = 320
 const MOOD_COOLDOWN = 86400
+
 function updateScale() {
   // Небольшие боковые отступы + safe-area через visualViewport если доступен
   const vw = window.visualViewport?.width || window.innerWidth
@@ -59,7 +61,6 @@ function updateScale() {
   const raw = available / BASE_WIDTH
   scale.value = Math.min(Math.max(raw, 0.82), 1.28)
 }
-
 
 
 const calculateComboProgress = (current, min, max) => {
@@ -163,7 +164,6 @@ watch(location, (newLocation) => {
 })
 
 
-
 function handlePointerDown(event) {
   const trigger = document.querySelector('[data-nameplate-trigger]')
   if (trigger) {
@@ -176,7 +176,7 @@ function handlePointerDown(event) {
     ) {
       event.preventDefault()
       event.stopPropagation()
-      trigger.dispatchEvent(new MouseEvent('click', { bubbles: false, cancelable: true }))
+      trigger.dispatchEvent(new MouseEvent('click', {bubbles: false, cancelable: true}))
       return
     }
   }
@@ -239,8 +239,30 @@ function updateClock() {
 let clockInterval = null;
 
 
+const isFetchingWeather = ref(false);
+const geoDismissed = ref(false);
 
+const showGeoOverlay = computed(() => {
+  if (isLoading.value || geoDismissed.value) return false;
 
+  // Пока разрешение на этапе prompt — держим окошко открытым, пока пользователь не примет решение
+  if (geoPermissionState.value === "prompt") return true;
+
+  // Если уже разрешено (или permissions API недоступен) — держим, пока идёт fetchWeather()
+  return isFetchingWeather.value;
+});
+
+// Как только разрешение явно отклонили — сразу убираем окошко
+watch(geoPermissionState, (state) => {
+  if (state === "denied") {
+    geoDismissed.value = true;
+  }
+});
+
+function dismissGeoOverlay() {
+  skipGeo();
+  geoDismissed.value = true;
+}
 onMounted(async () => {
   if (window.Telegram?.WebApp) {
     const tg = window.Telegram.WebApp
@@ -302,11 +324,6 @@ onMounted(async () => {
     else if (gameData.level < 2) {
       tutorialStep.value = 1
 
-      // await resetLocal();
-      // gameData.level = 1;
-      // tutorialStep.value = 1;
-      // addToCart('burger');
-      // addToCart('shampoo');
     }
   }
   if (localStorage.getItem('pending_level_up') === 'true') {
@@ -314,6 +331,16 @@ onMounted(async () => {
     // Небольшая задержка, чтобы компонент успел смонтироваться и очередь статусов отработала корректно
     showStatus('levelUp');
   }
+  isFetchingWeather.value = true;
+  try {
+    geoDismissed.value = false;
+    resetGeoSkip();
+    await fetchWeather();
+  } catch (err) {
+  } finally {
+    isFetchingWeather.value = false;
+  }
+  console.log(weatherData.value)
 })
 
 onUnmounted(() => {
@@ -351,6 +378,7 @@ const pumpkinAnimation = (event) => {
     pumpkinAnimating.value = false
   }, 200)
 }
+
 function handleBallTracking(ballX, ballY, isMoving) {
   // Центр экрана / персонажа внутри блока 300x270 (примерно середина: X=150, Y=135)
   const centerX = 150;
@@ -416,8 +444,27 @@ function handleBallTracking(ballX, ballY, isMoving) {
       <div class="mt-4 w-6 h-6 border-2 border-amber-400/30 border-t-amber-400 rounded-full animate-spin"></div>
     </div>
   </Transition>
+  <!-- Отдельный экран/оверлей ожидания геоданных после основного лоадера -->
   <div
-      :class="['bg-[#DBEAFE] min-h-dvh transition-colors duration-3000 relative flex flex-col', gameData.sleep ? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950':'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600']"
+      v-if="showGeoOverlay"
+      class="fixed inset-0 z-[9500] flex flex-col items-center justify-center bg-[#ABD7DD]/90 backdrop-blur-sm text-[#D18900] px-4"
+  >
+    <div class="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl bg-[#FADCCC] border-2 border-amber-400/60 shadow-2xl">
+      <div class="w-8 h-8 border-3 border-amber-500/30 border-t-amber-600 rounded-full animate-spin"></div>
+      <span class="font-extrabold tracking-wider text-xs uppercase text-center">
+      {{ $t('geo_loading') }}
+    </span>
+      <button
+          type="button"
+          @click="dismissGeoOverlay"
+          class="mt-1 text-[11px] px-3 py-1 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 text-amber-900 font-bold cursor-pointer"
+      >
+        {{ $t('skip')}}
+      </button>
+    </div>
+  </div>
+  <div
+      :class="['bg-[#DBEAFE] min-h-dvh transition-colors duration-3000 relative flex flex-col', weatherFlags.isNight ? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950':'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600']"
       style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);"
   >
 
@@ -446,7 +493,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
             <div :class="[
   'relative w-[300px] h-[270px] border-2  overflow-hidden rounded-2xl object-cover duration-1000',
-   gameData.sleep ? 'bg-[#0F175C] border-blue-600' : isBadMood?'bg-gray-400  border-gray-400 ':'bg-[#98E5FE] border-orange-600 ',
+   weatherFlags.isNight ? 'bg-[#0F175C] border-blue-600' :weatherFlags.isCloudy ?'bg-gray-400  border-gray-400 ':'bg-[#98E5FE] border-orange-600 ',
 ]">
 
 
@@ -496,7 +543,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
                        alt="Season background"
                        class="absolute top-0 z-0 w-[320px] h-[270px]">
                 </div>
-                <Nameplate class="pointer-events-auto" />
+                <Nameplate class="pointer-events-auto"/>
               </div>
 
 
@@ -507,17 +554,37 @@ function handleBallTracking(ballX, ballY, isMoving) {
               >
                 {{ currentTime }}
               </div>
+              <div
+                  v-if="location === 'home' || location === 'food'"
+                  class="absolute right-13 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  :class="gameData.sleep ? 'opacity-65 brightness-75' : 'opacity-100'"
+              >
+                <div
+                    v-if="weatherData"
+                    class="flex border-7 border-white  flex-col gap-1.5 px-1.5 py-1 rounded-[3px] bg-emerald-500/35 text-emerald-950  shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
+                >
+    <span class="text-[9.5px] text-black">
+      {{ Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + '°C' : '' }}
+    </span>
+                  <span class="text-[9px] text-black">
+      {{ Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("kph") : '' }}
+    </span>
+                </div>
+              </div>
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
                 <div class="relative flex items-center justify-center p-12">
                   <!-- Ореол света ночника -->
-                  <div  class="absolute top-12 right-10 z-20 flex items-center justify-center">
+                  <div class="absolute top-12 right-10 z-20 flex items-center justify-center">
                     <div class="absolute top-12 -right-18 w-52 h-56 blur-lg -rotate-30 opacity-85 pointer-events-none">
-                      <div class="w-full h-full bg-[conic-gradient(from_150deg_at_90%_0%,rgba(253,224,71,0.6)_0deg,rgba(251,191,36,0.1)_180deg,transparent_180deg)]"></div>
+                      <div
+                          class="w-full h-full bg-[conic-gradient(from_150deg_at_90%_0%,rgba(253,224,71,0.6)_0deg,rgba(251,191,36,0.1)_180deg,transparent_180deg)]"></div>
                     </div>
                     <div class="absolute w-23 h-20 -top-5 blur-xl -right-10 bg-amber-300/30 pointer-events-none"></div>
-                    <div class="relative z-10 w-5 h-5 top-5 left-3.5 bg-yellow-100 rounded-full rotate-12 blur-[3px] opacity-25 shadow-[0_0_20px_#fde047]"></div>
-                    <div class="relative z-10 w-3 h-1 top-5 -left-1 bg-yellow-300 brightness-130 rounded-full blur-[3px] shadow-[0_0_20px_#fde047]"></div>
+                    <div
+                        class="relative z-10 w-5 h-5 top-5 left-3.5 bg-yellow-100 rounded-full rotate-12 blur-[3px] opacity-25 shadow-[0_0_20px_#fde047]"></div>
+                    <div
+                        class="relative z-10 w-3 h-1 top-5 -left-1 bg-yellow-300 brightness-130 rounded-full blur-[3px] shadow-[0_0_20px_#fde047]"></div>
                   </div>
                 </div>
               </div>
@@ -545,25 +612,24 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
               <!-- Зона персонажа (исправлены классы transition и синтаксис :class) -->
               <div
-                   id="tutorial-pet"
-                   @pointerdown="handlePointerDown($event)"
-                   @pointermove="handlePointerMove($event)"
-                   @pointerup="handlePointerEnd"
-                   @pointercancel="handlePointerEnd"
-                   @pointerleave="handlePointerEnd"
-                   class="absolute inset-0 flex justify-center items-center cursor-pointer touch-none select-none transition-[filter,transform] duration-1000 ease-in-out"
-                   :class="[
+                  id="tutorial-pet"
+                  @pointerdown="handlePointerDown($event)"
+                  @pointermove="handlePointerMove($event)"
+                  @pointerup="handlePointerEnd"
+                  @pointercancel="handlePointerEnd"
+                  @pointerleave="handlePointerEnd"
+                  class="absolute inset-0 flex justify-center items-center cursor-pointer touch-none select-none transition-[filter,transform] duration-1000 ease-in-out"
+                  :class="[
                gameData.sleep ? 'brightness-50' : 'brightness-100'
                     ]"
-                   style="will-change: filter; -webkit-backface-visibility: hidden;"
+                  style="will-change: filter; -webkit-backface-visibility: hidden;"
               >
-
 
 
                 <!-- Табличка с именем -->
 
-                <CharacterBedRoom v-if="location === 'bedroom'"  />
-                <Character v-else />
+                <CharacterBedRoom v-if="location === 'bedroom'"/>
+                <Character v-else/>
 
                 <!-- Оверлеи и элементы поверх персонажа -->
                 <div class="absolute inset-0 w-full h-full pointer-events-none">
@@ -626,7 +692,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
   <FortuneWheel/>
   <PetSideMenu/>
   <PetActivity/>
-  <moodModal />
+  <moodModal/>
   <ShopModal :is-open="isShopOpen" @close="isShopOpen = false"/>
 
 </template>
@@ -721,11 +787,6 @@ function handleBallTracking(ballX, ballY, isMoving) {
 .combo-level-burst {
   animation: comboLevelBurst 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-
-
-
-
-
 
 
 </style>

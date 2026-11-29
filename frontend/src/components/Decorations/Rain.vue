@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import {isBadMood, gameData} from "@/scripts/useGameStore.js";
+import {weatherData, weatherFlags} from "@/scripts/weather.js";
 
 // Проверяем, зима ли сейчас
 const isWinter = computed(() => gameData.season === 'winter');
@@ -28,8 +29,8 @@ const snowflakes = Array.from({ length: 30 }, () => ({
     <div v-show="isBadMood" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
 
       <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
-      <div v-if="!isWinter">
-        <div class="lightning-flash"></div>
+      <div v-if="weatherFlags.isRain ">
+        <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
         <div class="weather-container">
           <div
               v-for="(rain, index) in raindrops"
@@ -41,7 +42,7 @@ const snowflakes = Array.from({ length: 30 }, () => ({
       </div>
 
       <!-- ❄️ СНЕГ (если ЗИМА) -->
-      <div v-else class="weather-container">
+      <div v-if="weatherFlags.isSnow">
         <div
             v-for="(flake, index) in snowflakes"
             :key="'snow-' + index"

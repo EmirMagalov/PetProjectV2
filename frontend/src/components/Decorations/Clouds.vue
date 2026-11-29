@@ -1,12 +1,13 @@
 <script setup>
 import {gameData, isBadMood} from "@/scripts/useGameStore.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
+import {weatherData, weatherFlags} from "@/scripts/weather.js";
 </script>
 
 <template>
   <!-- Обычное облако (при хорошем настроении) -->
   <Transition name="cloud-fade">
-    <div v-show="!isBadMood" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+    <div v-show="!weatherFlags.isCloudy" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
       <div class="absolute top-2 w-16 cloud-drift-container blur-[2px]">
         <div class="animate-cloud-sway-1">
           <img :src="`/gamePlay/cloud.webp?v=${APP_VERSION}`" alt="">
@@ -18,7 +19,7 @@ import {APP_VERSION} from "@/scripts/imageVersion.js";
   <!-- Штормовые тучи (при плохом настроении) -->
   <Transition name="cloud-fade">
     <div
-        v-show="isBadMood"
+        v-show="weatherFlags.isCloudy"
         class="absolute inset-0 pointer-events-none z-0 overflow-hidden"
     >
       <!-- Левое штормовое облако -->

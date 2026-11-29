@@ -1,6 +1,7 @@
 <script setup>
 
 import {gameData, isBadMood} from "@/scripts/useGameStore.js";
+import {weatherFlags} from "@/scripts/weather.js";
 </script>
 
 <template>
@@ -8,8 +9,8 @@ import {gameData, isBadMood} from "@/scripts/useGameStore.js";
     <div
         :class="[
          'relative brightness-130 w-15 h-15 rounded-full shadow-sun pointer-events-none  transition-all duration-1000 ease-in-out',
-         isBadMood?'bg-yellow-200':'bg-yellow-400 ',
-         gameData.sleep ? '-top-20 left-[-50px] opacity-0 scale-50' : 'top-0 left-0 opacity-100 scale-100'
+         weatherFlags.isCloudy?'bg-yellow-200':'bg-yellow-400 ',
+         weatherFlags.isNight ? '-top-20 left-[-50px] opacity-0 scale-50' : 'top-0 left-0 opacity-100 scale-100'
        ]">
 
     </div>
@@ -18,7 +19,7 @@ import {gameData, isBadMood} from "@/scripts/useGameStore.js";
     <div
         :class="[
              'absolute shadow-moon w-15 h-15 bg-[#f4f6f0] rounded-full pointer-events-none  transition-all duration-1000 ease-in-out',
-             gameData.sleep ? 'top-0 left-0 opacity-100 scale-100' : '-top-20 left-[-50px] opacity-0 scale-50'
+             weatherFlags.isNight ? 'top-0 left-0 opacity-100 scale-100' : '-top-20 left-[-50px] opacity-0 scale-50'
             ]">
       <div class="absolute top-3 left-2.5 w-4 h-4 rounded-full bg-[#d1d5db] shadow-[inset_1px_1px_2px_rgba(0,0,0,0.3)] opacity-70"></div>
 

@@ -2,6 +2,7 @@ export default {
     loading: "Loading",
     connection_error: "Connection error",
     home_loading:"home Sweet Home",
+    geo_loading:"Loading geodata...",
     retry: "Retry",
     enter_the_laboratory: "Entering the Laboratory...",
     enter_the_jackpot: "Entering Jackpot...",
@@ -11,7 +12,7 @@ export default {
 
     synthesis:"Synthesis",
     synthesize:"Synthesize",
-
+    kph:' Kph',
     the_sausage_rebellion: "Sausage Rebellion",
     jump_game_description: "Catch coins while jumping, do flips and jump into the bun!",
     flip: "Flip",

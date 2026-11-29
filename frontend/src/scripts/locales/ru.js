@@ -1,6 +1,7 @@
 export default {
     loading: "Загрузка",
     home_loading:"Дом, милый дом",
+    geo_loading:"Загрузка геоданных...",
     connection_error: "Ошибка подключения",
     retry: "Повторить попытку",
     enter_the_laboratory:"Входим в Лабораторию...",
@@ -8,7 +9,7 @@ export default {
 
     synthesis:"Синтез",
     synthesize:"Синтезировать",
-
+    kph:' км/ч',
     fridge_empty: "Холодильник пуст",
     first_aid_empty: "Аптечка пуста",
     close:"Закрыть",

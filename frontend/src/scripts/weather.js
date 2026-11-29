@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import axios from "axios";
 import { API_URL } from "@/scripts/api.js";
 
@@ -8,9 +8,45 @@ const STORAGE_KEY = "pet_weather_cache_v1";
 export const weatherData = ref(null);
 export const weatherLoading = ref(false);
 export const weatherError = ref("");
+export const geoPermissionState = ref("unknown");
+export const geoSkipped = ref(false);
 
 let memoryCache = null;
 let inflightPromise = null;
+let permissionStatusRef = null;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function skipGeo() {
+    geoSkipped.value = true;
+}
+
+export function resetGeoSkip() {
+    geoSkipped.value = false;
+}
+
+async function syncGeoPermission() {
+    if (!navigator?.permissions?.query) {
+        geoPermissionState.value = "unknown";
+        return null;
+    }
+
+    try {
+        const status = await navigator.permissions.query({ name: "geolocation" });
+        geoPermissionState.value = status.state;
+
+        if (permissionStatusRef !== status) {
+            permissionStatusRef = status;
+            status.onchange = () => {
+                geoPermissionState.value = status.state;
+            };
+        }
+        return status;
+    } catch {
+        geoPermissionState.value = "unknown";
+        return null;
+    }
+}
 
 export function mapWeatherCode(code) {
     const c = Number(code);
@@ -23,19 +59,63 @@ export function mapWeatherCode(code) {
     return "clear";
 }
 
-function readCachedWeather() {
-    const now = Date.now();
-    if (memoryCache && now - memoryCache.savedAt < WEATHER_TTL_MS) {
-        return memoryCache.payload;
+export function getWeatherFlags(data) {
+    if (!data) {
+        return {
+            tags: [],
+            isClear: false,
+            isCloudy: false,
+            isFog: false,
+            isRain: false,
+            isSnow: false,
+            isThunder: false,
+            isNight: false,
+        };
+    }
+
+    const code = Number(data.weather_code);
+    const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
+    const isSnow = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const isThunder = code >= 95;
+    const isFog = code === 45 || code === 48;
+    // При дожде, снеге и грозе облачность тоже обычно присутствует
+    const isCloudy = code === 2 || code === 3 || isRain || isSnow || isThunder;
+    const isClear = !isCloudy && !isFog;
+
+    const tags = [];
+    if (isClear) tags.push("clear");
+    if (isCloudy) tags.push("cloudy");
+    if (isFog) tags.push("fog");
+    if (isRain) tags.push("rain");
+    if (isSnow) tags.push("snow");
+    if (isThunder) tags.push("thunder");
+
+    return {
+        tags,
+        isClear,
+        isCloudy,
+        isFog,
+        isRain,
+        isSnow,
+        isThunder,
+        isNight: data.is_day === 0,
+    };
+}
+
+export const weatherFlags = computed(() => getWeatherFlags(weatherData.value));
+
+function readCachedEntry() {
+    if (memoryCache?.payload) {
+        return memoryCache;
     }
 
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
-        if (parsed && now - parsed.savedAt < WEATHER_TTL_MS && parsed.payload) {
+        if (parsed && typeof parsed.savedAt === "number" && parsed.payload) {
             memoryCache = parsed;
-            return parsed.payload;
+            return parsed;
         }
     } catch {
         // игнорируем ошибки чтения localStorage
@@ -54,16 +134,15 @@ function writeCachedWeather(payload) {
     }
 }
 
-async function resolveGeoPermission() {
-    if (!navigator?.permissions?.query) return null;
-    try {
-        return await navigator.permissions.query({ name: "geolocation" });
-    } catch {
-        return null;
-    }
+function normalizeWeather(data) {
+    return {
+        ...data,
+        condition: mapWeatherCode(data?.weather_code),
+        flags: getWeatherFlags(data),
+    };
 }
 
-function requestPositionOnce(timeoutMs = 10000) {
+function requestPositionOnce(timeoutMs = 15000) {
     return new Promise((resolve) => {
         let settled = false;
         const timer = setTimeout(() => {
@@ -99,46 +178,54 @@ function requestPositionOnce(timeoutMs = 10000) {
     });
 }
 
-async function getBrowserCoords(timeoutMs = 10000) {
+async function getBrowserCoords(timeoutMs = 15000, maxAttempts = 5) {
     if (!navigator?.geolocation) {
+        geoPermissionState.value = "unsupported";
         return null;
     }
 
-    const perm = await resolveGeoPermission();
-    if (perm?.state === "denied") {
+    const perm = await syncGeoPermission();
+    if (perm?.state === "denied" || geoSkipped.value) {
         return null;
     }
 
-    if (perm?.state === "prompt") {
-        return new Promise((resolve) => {
-            let done = false;
-            const finish = (coords) => {
-                if (done) return;
-                done = true;
-                if (perm) perm.onchange = null;
-                resolve(coords);
-            };
+    let attempt = 0;
 
-            perm.onchange = async () => {
-                if (perm.state === "granted") {
-                    const coords = await requestPositionOnce(timeoutMs);
-                    finish(coords);
-                } else if (perm.state === "denied") {
-                    finish(null);
-                }
-            };
+    while (!geoSkipped.value) {
+        attempt += 1;
 
-            requestPositionOnce(timeoutMs).then((coords) => {
-                if (coords) {
-                    finish(coords);
-                } else if (perm.state !== "granted") {
-                    finish(null);
-                }
-            });
-        });
+        const currentPerm = await syncGeoPermission();
+        if (currentPerm?.state === "denied" || geoSkipped.value) {
+            return null;
+        }
+
+        // Вызываем getCurrentPosition сразу — это открывает системный диалог или запрашивает координаты
+        const coords = await requestPositionOnce(timeoutMs);
+        if (coords) {
+            await syncGeoPermission();
+            return coords;
+        }
+
+        if (geoSkipped.value) {
+            return null;
+        }
+
+        const latestPerm = await syncGeoPermission();
+        if (latestPerm?.state === "denied") {
+            return null;
+        }
+
+        // Если разрешение ещё в статусе prompt — даём шанс ответить дольше (до 12 попыток),
+        // иначе ограничиваемся maxAttempts
+        const limit = latestPerm?.state === "prompt" ? 12 : maxAttempts;
+        if (attempt >= limit) {
+            return null;
+        }
+
+        await sleep(800);
     }
 
-    return requestPositionOnce(timeoutMs);
+    return null;
 }
 
 async function runWeatherFetch() {
@@ -148,7 +235,10 @@ async function runWeatherFetch() {
     try {
         const coords = await getBrowserCoords();
         if (!coords) {
-            return null;
+            if (!weatherData.value && !geoSkipped.value) {
+                weatherError.value = "Geolocation unavailable or denied";
+            }
+            return weatherData.value;
         }
 
         const { data } = await axios.get(`${API_URL}/weather`, {
@@ -156,14 +246,10 @@ async function runWeatherFetch() {
                 lat: coords.lat,
                 lon: coords.lon,
             },
-            timeout: 6000,
+            timeout: 8000,
         });
 
-        const normalized = {
-            ...data,
-            condition: mapWeatherCode(data?.weather_code),
-        };
-
+        const normalized = normalizeWeather(data);
         weatherData.value = normalized;
         writeCachedWeather(normalized);
         return normalized;
@@ -171,22 +257,13 @@ async function runWeatherFetch() {
         const msg =
             err?.response?.data?.detail || err?.message || "Failed to load weather";
         weatherError.value = msg;
-        return null;
+        return weatherData.value;
     } finally {
         weatherLoading.value = false;
     }
 }
 
-export async function fetchWeather({ force = false } = {}) {
-    if (!force) {
-        const cached = readCachedWeather();
-        if (cached) {
-            weatherData.value = cached;
-            weatherError.value = "";
-            return cached;
-        }
-    }
-
+function startBackgroundRefresh() {
     if (inflightPromise) {
         return inflightPromise;
     }
@@ -196,4 +273,25 @@ export async function fetchWeather({ force = false } = {}) {
     });
 
     return inflightPromise;
+}
+
+export async function fetchWeather({ force = false } = {}) {
+    await syncGeoPermission();
+
+    const entry = readCachedEntry();
+    const isFresh = entry ? Date.now() - entry.savedAt < WEATHER_TTL_MS : false;
+
+    if (!force && entry?.payload) {
+        weatherData.value = normalizeWeather(entry.payload);
+        weatherError.value = "";
+
+        if (isFresh) {
+            return weatherData.value;
+        }
+
+        startBackgroundRefresh();
+        return weatherData.value;
+    }
+
+    return startBackgroundRefresh();
 }
