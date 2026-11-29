@@ -179,25 +179,20 @@ async def delete_pet_mood_log(log_id: int, tg_id: int = Query(...)):
         mood.note = getattr(latest_log, "note", None)
         mood.client_recorded_at = latest_log.recorded_at_client
         mood.updated_at = latest_log.server_timestamp
+        mood.counts = counts
+        mood.emotion_counts = emotion_counts
+        await mood.save(
+            update_fields=[
+                "state",
+                "emotion",
+                "note",
+                "counts",
+                "emotion_counts",
+                "client_recorded_at",
+                "updated_at",
+            ]
+        )
     else:
-        mood.state = "good"
-        mood.emotion = None
-        mood.note = None
-        mood.client_recorded_at = None
-        mood.updated_at = 0.0
-
-    mood.counts = counts
-    mood.emotion_counts = emotion_counts
-    await mood.save(
-        update_fields=[
-            "state",
-            "emotion",
-            "note",
-            "counts",
-            "emotion_counts",
-            "client_recorded_at",
-            "updated_at",
-        ]
-    )
+        await mood.delete()
 
     return await get_pet_mood(tg_id=tg_id)

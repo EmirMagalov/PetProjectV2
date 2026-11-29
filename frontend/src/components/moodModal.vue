@@ -103,6 +103,9 @@ const deletingLogId = ref(null);
 const submitError = ref("");
 let stepTimer = null;
 
+const moodListScrollRef = ref(null);
+const showScrollTop = ref(false);
+
 const statsLoading = ref(false);
 const statsError = ref("");
 const moodStats = ref(null);
@@ -283,25 +286,26 @@ function buildEntryView(rawEntry, fallbackId = 0) {
 
 const moodHistoryEntries = computed(() => {
   const logs = Array.isArray(moodStats.value?.logs) ? moodStats.value.logs : [];
-  if (logs.length > 0) {
-    return logs.map((entry, idx) => buildEntryView(entry, idx));
-  }
-  if (activeMoodItem.value || moodStats.value?.state) {
-    return [
-      buildEntryView(
-          {
-            id: moodStats.value?.id ?? "current",
-            state: activeMoodState.value,
-            emotion: activeEmotionValue.value,
-            client_recorded_at: moodStats.value?.client_recorded_at,
-            note: moodStats.value?.note,
-          },
-          "current"
-      ),
-    ];
-  }
-  return [];
+  return logs.map((entry, idx) => buildEntryView(entry, idx));
 });
+
+function handleMoodListScroll() {
+  const el = moodListScrollRef.value;
+  if (!el) {
+    showScrollTop.value = false;
+    return;
+  }
+  const hasScroll = el.scrollHeight > el.clientHeight + 8;
+  showScrollTop.value =
+      moodHistoryEntries.value.length > 1 && hasScroll && el.scrollTop > 120;
+}
+
+function scrollMoodListToTop() {
+  moodListScrollRef.value?.scrollTo({
+    top: 0,
+    behavior: "smooth",
+  });
+}
 
 const totalMoodCount = computed(() =>
     moodStatsRows.value.reduce((acc, row) => acc + row.count, 0)
@@ -349,6 +353,7 @@ function resetModalState() {
   statsError.value = "";
   isSubmitting.value = false;
   deletingLogId.value = null;
+  showScrollTop.value = false;
   showCalendar.value = false;
   showTimePicker.value = false;
 }
@@ -555,6 +560,7 @@ function switchTab(tab) {
   if (isSubmitting.value || deletingLogId.value !== null) return;
   showCalendar.value = false;
   showTimePicker.value = false;
+  showScrollTop.value = false;
   activeTab.value = tab;
   if (tab === "stats") {
     fetchStats();
@@ -620,6 +626,19 @@ async function saveMoodEntry() {
   }
 }
 
+function syncGameUserMood(data) {
+  const hasLogs = Array.isArray(data?.logs) && data.logs.length > 0;
+  const nextState = hasLogs ? (data.state ?? null) : null;
+  const nextEmotion = hasLogs ? (data.emotion ?? null) : null;
+
+  if (gameData.user_mood && typeof gameData.user_mood === "object") {
+    gameData.user_mood.state = nextState;
+    gameData.user_mood.emotion = nextEmotion;
+  } else {
+    gameData.user_mood = nextState;
+  }
+}
+
 async function deleteMoodEntry(entryId) {
   if (isSubmitting.value || deletingLogId.value !== null || entryId == null) return;
 
@@ -629,8 +648,9 @@ async function deleteMoodEntry(entryId) {
     return;
   }
 
-  if (entryId === "current" && (!Array.isArray(moodStats.value?.logs) || moodStats.value.logs.length === 0)) {
+  if (entryId === "current") {
     moodStats.value = null;
+    syncGameUserMood(null);
     statsCache.delete(userId);
     return;
   }
@@ -650,8 +670,10 @@ async function deleteMoodEntry(entryId) {
         fetchedAt: Date.now(),
       });
       syncMoodTime(response.data?.updated_at ?? 0);
+      syncGameUserMood(response.data);
     } else {
       await fetchStats({ force: true });
+      syncGameUserMood(moodStats.value);
     }
   } catch (err) {
     submitError.value =
@@ -715,6 +737,8 @@ async function deleteMoodEntry(entryId) {
 
             <div
                 v-if="step === 'mood'"
+                ref="moodListScrollRef"
+                @scroll="handleMoodListScroll"
                 class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-start gap-3 pr-0.5"
             >
               <span class="text-xl text-center font-bold text-amber-950 shrink-0">{{ $t("mood.question") }}</span>
@@ -960,13 +984,23 @@ async function deleteMoodEntry(entryId) {
                 </div>
               </div>
 
+              <button
+                  v-if="moodHistoryEntries.length > 1 && showScrollTop"
+                  type="button"
+                  @click="scrollMoodListToTop"
+                  aria-label="Scroll to top"
+                  class="sticky bottom-2 self-end z-20 w-9 h-9 rounded-full bg-green-400 hover:bg-green-500 text-gray-900 font-bold shadow-lg border border-green-600/30 flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0"
+              >
+                ↑
+              </button>
+
             </div>
 
             <div
                 v-else
                 class="flex-1 min-h-0 overflow-y-auto flex flex-col justify-start gap-2 w-full pr-0.5"
             >
-              <div class="flex items-center justify-between gap-1 w-full shrink-0 py-0.5">
+              <div class="sticky top-0 z-20 bg-[#fff6ef] pt-0.5 pb-1.5 -mt-0.5 flex items-center justify-between gap-1 w-full shrink-0 border-b border-amber-200/70">
                 <div class="flex items-center gap-1 min-w-0">
                   <button
                       type="button"
@@ -1114,7 +1148,7 @@ async function deleteMoodEntry(entryId) {
                 </div>
               </div>
 
-              <div class="bg-white rounded-2xl p-2.5 border border-amber-200 flex flex-col gap-1 shrink-0">
+              <div v-show="moodHistoryEntries.length > 0" class="bg-white rounded-2xl p-2.5 border border-amber-200 flex flex-col gap-1 shrink-0">
                 <span class="text-[11px] font-bold text-amber-900">{{ $t("mood.last_entry") }}</span>
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-gray-600">{{ $t("mood.last_mood") }}</span>
