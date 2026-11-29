@@ -8,6 +8,7 @@ import {
   isFortuneOpen,
   isSpinning, snoozeFortune,
   spinWheel,
+  wheelRotation
 } from "@/scripts/fortune.js";
 import { gameData, isTutorialCompleted } from "@/scripts/useGameStore.js";
 import { activeModal, requestModal, releaseModal } from "@/scripts/modalQueue.js";
