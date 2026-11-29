@@ -565,7 +565,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
               </div>
               <div
                   v-if="location === 'home' || location === 'food'"
-                  class="absolute right-13 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  class="absolute right-12 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
                   :class="gameData.sleep ? 'opacity-65 brightness-75' : 'opacity-100'"
               >
                 <div
