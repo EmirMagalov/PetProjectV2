@@ -39,7 +39,15 @@ import Character from "@/components/Character.vue";
 import CharacterBedRoom from "@/components/CharacterBedRoom.vue";
 import HeaderModalMenu from "@/components/HeaderModalMenu.vue";
 import MoodModal from "@/components/moodModal.vue";
-import {fetchWeather, geoPermissionState, resetGeoSkip, skipGeo, weatherData, weatherFlags} from "@/scripts/weather.js";
+import {
+  fetchWeather,
+  geoPermissionState,
+  geoSkipped,
+  resetGeoSkip,
+  skipGeo,
+  weatherData,
+  weatherFlags
+} from "@/scripts/weather.js";
 
 let blinkInterval = null
 let lookInterval = null
@@ -244,18 +252,16 @@ const hasCheckedWeather = ref(false);
 const geoDismissed = ref(false);
 
 const showGeoOverlay = computed(() => {
-  if (isLoading.value || geoDismissed.value) return false;
+  if (isLoading.value || geoDismissed.value || geoSkipped.value) return false;
   if (weatherData.value) return false;
   if (geoPermissionState.value === "denied") return false;
 
-  // Держим оверлей пока идёт запрос или пока ещё не было ни одной проверки и статус 'prompt'
   if (isFetchingWeather.value) return true;
   if (!hasCheckedWeather.value && geoPermissionState.value === "prompt") return true;
 
   return false;
 });
 
-// Как только разрешение явно отклонили — сразу убираем окошко
 watch(geoPermissionState, (state) => {
   if (state === "denied") {
     geoDismissed.value = true;

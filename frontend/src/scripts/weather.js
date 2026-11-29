@@ -78,7 +78,6 @@ export function getWeatherFlags(data) {
     const isSnow = (code >= 71 && code <= 77) || code === 85 || code === 86;
     const isThunder = code >= 95;
     const isFog = code === 45 || code === 48;
-    // При дожде, снеге и грозе облачность тоже обычно присутствует
     const isCloudy = code === 2 || code === 3 || isRain || isSnow || isThunder;
     const isClear = !isCloudy && !isFog;
 
@@ -142,13 +141,18 @@ function normalizeWeather(data) {
     };
 }
 
-function requestPositionOnce(timeoutMs = 15000) {
+function requestPositionOnce(timeoutMs = 8000) {
     return new Promise((resolve) => {
+        if (geoSkipped.value) {
+            resolve({ coords: null, denied: false });
+            return;
+        }
+
         let settled = false;
         const timer = setTimeout(() => {
             if (!settled) {
                 settled = true;
-                resolve(null);
+                resolve({ coords: null, denied: false });
             }
         }, timeoutMs);
 
@@ -158,27 +162,34 @@ function requestPositionOnce(timeoutMs = 15000) {
                 settled = true;
                 clearTimeout(timer);
                 resolve({
-                    lat: pos.coords.latitude,
-                    lon: pos.coords.longitude,
+                    coords: {
+                        lat: pos.coords.latitude,
+                        lon: pos.coords.longitude,
+                    },
+                    denied: false,
                 });
             },
             (err) => {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
+                const denied = err?.code === 1;
+                if (denied) {
+                    geoPermissionState.value = "denied";
+                }
                 console.warn("Geolocation error:", err?.code, err?.message);
-                resolve(null);
+                resolve({ coords: null, denied });
             },
             {
                 enableHighAccuracy: false,
                 timeout: timeoutMs,
-                maximumAge: 10 * 60 * 1000,
+                maximumAge: 30000,
             }
         );
     });
 }
 
-async function getBrowserCoords(timeoutMs = 15000, maxAttempts = 5) {
+async function getBrowserCoords(timeoutMs = 8000, maxAttempts = 3) {
     if (!navigator?.geolocation) {
         geoPermissionState.value = "unsupported";
         return null;
@@ -189,40 +200,29 @@ async function getBrowserCoords(timeoutMs = 15000, maxAttempts = 5) {
         return null;
     }
 
-    let attempt = 0;
-
-    while (!geoSkipped.value) {
-        attempt += 1;
-
-        const currentPerm = await syncGeoPermission();
-        if (currentPerm?.state === "denied" || geoSkipped.value) {
-            return null;
-        }
-
-        // Вызываем getCurrentPosition сразу — это открывает системный диалог или запрашивает координаты
-        const coords = await requestPositionOnce(timeoutMs);
-        if (coords) {
-            await syncGeoPermission();
-            return coords;
-        }
-
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         if (geoSkipped.value) {
             return null;
         }
 
+        const { coords, denied } = await requestPositionOnce(timeoutMs);
+        if (coords) {
+            syncGeoPermission();
+            return coords;
+        }
+
+        if (denied || geoSkipped.value) {
+            return null;
+        }
+
         const latestPerm = await syncGeoPermission();
-        if (latestPerm?.state === "denied") {
+        if (latestPerm?.state === "denied" || geoSkipped.value) {
             return null;
         }
 
-        // Если разрешение ещё в статусе prompt — даём шанс ответить дольше (до 12 попыток),
-        // иначе ограничиваемся maxAttempts
-        const limit = latestPerm?.state === "prompt" ? 12 : maxAttempts;
-        if (attempt >= limit) {
-            return null;
+        if (attempt < maxAttempts) {
+            await sleep(600);
         }
-
-        await sleep(800);
     }
 
     return null;
@@ -238,6 +238,10 @@ async function runWeatherFetch() {
             if (!weatherData.value && !geoSkipped.value) {
                 weatherError.value = "Geolocation unavailable or denied";
             }
+            return weatherData.value;
+        }
+
+        if (geoSkipped.value) {
             return weatherData.value;
         }
 
