@@ -319,94 +319,85 @@ onMounted(async () => {
     if (typeof tg.disableVerticalSwipes === 'function') {
       tg.disableVerticalSwipes()
     }
-    // Разворачиваем на всю доступную высоту
     try {
       tg.expand()
-    } catch (e) {
-    }
+    } catch (e) {}
   }
-  // Адаптивное масштабирование
+
   updateScale()
   window.addEventListener('resize', updateScale)
   window.addEventListener('orientationchange', () => {
-    setTimeout(updateScale, 150) // небольшая задержка после смены ориентации
+    setTimeout(updateScale, 150)
   })
 
-  setTimeout(() => {
-    isLoading.value = false;
-  }, 800);
-  await syncCoordsFromBackend()
-  const urlParams = new URLSearchParams(window.location.search);
-  const urlLang = urlParams.get('lang');
+  const urlParams = new URLSearchParams(window.location.search)
+  const urlLang = urlParams.get('lang')
   if (urlLang && (urlLang === 'ru' || urlLang === 'en')) {
-    // Устанавливаем язык из URL
-    i18n.global.locale.value = urlLang;
-    localStorage.setItem('user_language', urlLang);
+    i18n.global.locale.value = urlLang
+    localStorage.setItem('user_language', urlLang)
   } else {
-    // Иначе берем из localStorage или дефолтный 'en'
-    const savedLang = localStorage.getItem('user_language') || 'en';
-    i18n.global.locale.value = savedLang;
+    const savedLang = localStorage.getItem('user_language') || 'en'
+    i18n.global.locale.value = savedLang
   }
-  // localStorage.removeItem('pet_nextSpinAt')
-  document.addEventListener('visibilitychange', handleVisibilityChange)
 
+  document.addEventListener('visibilitychange', handleVisibilityChange)
   location.value = gameData.sleep ? 'bedroom' : 'home'
 
   startRandomLooking()
-  updateClock();
-  clockInterval = setInterval(updateClock, 1000);
+  updateClock()
+  clockInterval = setInterval(updateClock, 1000)
+
   if (!isTutorialCompleted.value) {
-    // Если уровень уже 2-й (или выше, но обучение еще не завершено)
     if (gameData.level > 2) {
-      tutorialStep.value = 0 // Исправлено: работаем через .value
+      tutorialStep.value = 0
       localStorage.setItem('tutorial_completed', 'true')
       gameData.tutorialCompleted = true
-    }
-    if (gameData.level === 2) {
-      tutorialStep.value = 2;
+    } else if (gameData.level === 2) {
+      tutorialStep.value = 2
       gameData.cart = []
       gameData.foodLevel = 50
       gameData.energy = 50
       gameData.exp = 0
-      addToCart('burger');
-      addToCart('soap');
-    }
-    // Если игрок совсем новый (1 уровень) — сбрасываем локал и даем стартовые вещи
-    else if (gameData.level < 2) {
+      addToCart('burger')
+      addToCart('soap')
+    } else if (gameData.level < 2) {
       tutorialStep.value = 1
-
     }
   }
+
   if (localStorage.getItem('pending_level_up') === 'true') {
-    localStorage.removeItem('pending_level_up');
-    // Небольшая задержка, чтобы компонент успел смонтироваться и очередь статусов отработала корректно
-    showStatus('levelUp');
+    localStorage.removeItem('pending_level_up')
+    showStatus('levelUp')
   }
-  setTimeout(async () => {
-    isLoading.value = false;
+
+  try {
+    await syncCoordsFromBackend()
 
     if (hasSavedCoords() || weatherData.value) {
-      isFetchingWeather.value = true;
+      isFetchingWeather.value = true
       try {
-        await fetchWeather();
-
+        await fetchWeather()
       } finally {
-        isFetchingWeather.value = false;
-        hasCheckedWeather.value = true;
+        isFetchingWeather.value = false
+        hasCheckedWeather.value = true
       }
-      return;
+    } else {
+      hasCheckedWeather.value = true
+      if (
+          !isGeoPromptSkipped() &&
+          !geoSkipped.value &&
+          !geoDismissed.value &&
+          geoPermissionState.value !== 'denied'
+      ) {
+        showGeoPromptModal.value = true
+      }
     }
-
-    hasCheckedWeather.value = true;
-    if (
-        !isGeoPromptSkipped() &&
-        !geoSkipped.value &&
-        !geoDismissed.value &&
-        geoPermissionState.value !== "denied"
-    ) {
-      showGeoPromptModal.value = true;
-    }
-  }, 800);
+  } finally {
+    // Небольшая пауза на плавный переход, когда погода уже получена
+    setTimeout(() => {
+      isLoading.value = false
+    }, 200)
+  }
 })
 
 onUnmounted(() => {
