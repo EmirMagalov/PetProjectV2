@@ -33,7 +33,8 @@ const router = useRouter();
 
 
 function resetTutorial() {
-  localStorage.removeItem('tutorial_completed')
+
+  localStorage.clear()
   tutorialStep.value = 1
   location.reload()
 }
@@ -87,7 +88,7 @@ watch(serumEl, (newEl) => {
   <div>
     <button v-if="isAdmin" @click="resetTutorial"
             class="absolute bottom-0 right-2 z-300 bg-red-500 text-white text-xs px-2 py-1 rounded shadow">
-      Сбросить обучение
+      Сбросить кеш
     </button>
   </div>
 
