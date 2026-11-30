@@ -143,7 +143,6 @@ export async function initGameData() {
                 gameData.coins = serverData.coins
                 gameData.lives = serverData.lives
                 gameData.deathsCount = serverData.deaths_count
-                gameData.season = serverData.season || 'summer'
                 gameData.fatCount = serverData.fat_count
                 gameData.foodLevel = serverData.food_level
                 gameData.funLevel = serverData.fun_level

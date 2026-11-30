@@ -2,6 +2,7 @@ import {ref, reactive, watch, computed} from 'vue'
 import {initGameData, isLoading, resetPet} from "@/scripts/api.js";
 import {foodList} from "@/scripts/objectItems.js";
 import i18n from "@/scripts/locales/i18n.js";
+import {getSeasonByMonth} from "@/scripts/weather.js";
 
 export const mouth = ref('')
 export const sleepTimeRemaining = ref("")
@@ -130,7 +131,7 @@ export const defaultGameData = {
     unlockedClothes: [],
     tutorialCompleted: false,
     referredBy:false,
-    season:'summer',
+    season:getSeasonByMonth(),
     language: localStorage.getItem('pet_language') || 'en',
     cart: {},
     isGameOver: false,

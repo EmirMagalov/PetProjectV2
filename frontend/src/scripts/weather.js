@@ -447,3 +447,13 @@ export async function fetchWeather({ force = false, forceGeo = false } = {}) {
 export function hasSavedCoords() {
     return Boolean(readCachedCoords({ allowExpired: true }));
 }
+
+export function getSeasonByMonth(month) {
+    const m = Number(month);
+    if (m === 12 || m === 1 || m === 2) return "winter";
+    if (m >= 3 && m <= 5) return "spring";
+    if (m >= 6 && m <= 8) return "summer";
+    if (m >= 9 && m <= 11) return "autumn";
+    return "winter";
+}
+
