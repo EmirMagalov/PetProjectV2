@@ -26,7 +26,7 @@ const snowflakes = Array.from({ length: 30 }, () => ({
 
 <template>
   <Transition name="weather-fade">
-    <div v-show="isBadMood" class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+    <div  class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
 
       <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
       <div v-if="weatherFlags.isRain ">
