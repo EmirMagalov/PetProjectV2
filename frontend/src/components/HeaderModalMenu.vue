@@ -30,6 +30,28 @@ function formatFullNumber(num) {
   if (num === undefined || num === null) return '0';
   return num.toLocaleString('ru-RU');
 }
+
+// 📍 Открыть настройки геолокации в Telegram
+function openGeoSettings() {
+  // Способ 1: через официальный Telegram.WebApp (самый надёжный)
+  if (window.Telegram?.WebApp?.LocationManager?.openSettings) {
+    window.Telegram.WebApp.LocationManager.openSettings();
+    return;
+  }
+
+  // Способ 2: через новый LocationManager (Bot API 8.0+)
+  if (window.Telegram?.WebApp?.LocationManager) {
+    try {
+      window.Telegram.WebApp.LocationManager.openSettings();
+      return;
+    } catch (e) {
+      console.warn(e);
+    }
+  }
+
+  // Способ 3: запасной вариант (если LocationManager недоступен)
+  alert('Откройте настройки Telegram → найдите это мини-приложение → разрешите доступ к геолокации');
+}
 </script>
 
 <template>
@@ -68,11 +90,19 @@ function formatFullNumber(num) {
             <!-- Сообщение, если геоданные / погода по гео недоступны -->
             <div
                 v-if="!weatherData"
-                class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium"
+                class="px-3 py-2 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium"
             >
-              {{
-                $t('no_geo')
-              }}
+              <div class="mb-1.5">
+                {{ $t('no_geo') }}
+              </div>
+
+              <!-- Кнопка открытия настроек геолокации -->
+              <button
+                  @click="openGeoSettings"
+                  class="w-full mt-1 py-1.5 px-3 text-[11px] font-bold rounded-xl border border-amber-400 bg-white/80 hover:bg-white text-amber-900 transition-all active:scale-95"
+              >
+                📍 Открыть настройки геолокации
+              </button>
             </div>
 
             <!-- Переключатель вкладок -->
