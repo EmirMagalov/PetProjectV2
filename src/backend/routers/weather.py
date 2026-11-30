@@ -1,17 +1,52 @@
 import time
+from typing import Optional
 import httpx
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.models.pet import Pet  # замени на свой путь импорта модели Pet
 
 weather_router = APIRouter(prefix="/api", tags=["api"])
 
 WEATHER_CACHE: dict[tuple[float, float], tuple[float, dict]] = {}
-WEATHER_TTL_SECONDS = 2100 # 35 минут
+WEATHER_TTL_SECONDS = 1500  # 25 минут
+
+
+class LocationIn(BaseModel):
+    tg_id: int
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+
+
+async def save_pet_coords(tg_id: int, lat: float, lon: float) -> None:
+    pet = await Pet.get_or_none(tg_id=tg_id)
+    if pet and (pet.lat != lat or pet.lon != lon):
+        pet.lat = lat
+        pet.lon = lon
+        await pet.save(update_fields=["lat", "lon"])
+
+
+@weather_router.get("/user/location")
+async def get_user_location(tg_id: int):
+    pet = await Pet.get_or_none(tg_id=tg_id)
+    if not pet or pet.lat is None or pet.lon is None:
+        return {"lat": None, "lon": None}
+    return {"lat": pet.lat, "lon": pet.lon}
+
+
+@weather_router.post("/user/location")
+async def set_user_location(payload: LocationIn):
+    await save_pet_coords(payload.tg_id, payload.lat, payload.lon)
+    return {"ok": True, "lat": payload.lat, "lon": payload.lon}
 
 
 @weather_router.get("/weather")
-async def get_weather(lat: float, lon: float):
+async def get_weather(lat: float, lon: float, tg_id: Optional[int] = None):
     if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
         raise HTTPException(status_code=400, detail="Invalid coordinates")
+
+    if tg_id is not None:
+        await save_pet_coords(tg_id, lat, lon)
 
     # Объединяем пользователей из одной области (~11 км)
     grid_lat = round(lat, 1)
@@ -50,5 +85,4 @@ async def get_weather(lat: float, lon: float):
     }
 
     WEATHER_CACHE[cache_key] = (now, payload)
-    print({**payload})
     return {**payload, "cached": False}

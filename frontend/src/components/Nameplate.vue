@@ -53,7 +53,7 @@ function handleBlur() {
               v-if="!isEditing"
               data-nameplate-trigger
               @click="startEditing"
-              class="absolute scale-90 p-1.5  inset-0 text-white text-shadow-2xs shirk text-shadow-black w-full min-w-0 flex font-bold items-start justify-center text-[5px] leading-tight break-all cursor-pointer select-none"
+              class="absolute  p-2.5 inset-0 text-white text-shadow-xs text-shadow-black w-full min-w-0 flex font-bold items-start justify-center text-[7px] leading-tight break-all cursor-pointer select-none"
           >
             {{ $t(gameData.name) }}
           </div>

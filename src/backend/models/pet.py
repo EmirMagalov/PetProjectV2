@@ -20,6 +20,8 @@ class Pet(models.Model):
     # 1. ОСНОВНАЯ ИНФОРМАЦИЯ И ИДЕНТИФИКАЦИЯ
     # ==========================================
     tg_id = fields.BigIntField(pk=True)  # Telegram ID пользователя (PK)
+    lat = fields.FloatField(null=True, default=None)
+    lon = fields.FloatField(null=True, default=None)
     name = fields.CharField(max_length=50, null=True, default=None)  # Имя питомца
     language = fields.CharField(max_length=10, default="en")
 

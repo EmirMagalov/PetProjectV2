@@ -30,6 +30,20 @@ function formatFullNumber(num) {
   if (num === undefined || num === null) return '0';
   return num.toLocaleString('ru-RU');
 }
+
+const BOT_USERNAME = import.meta.env.VITE_BOT_USERNAME || 'mylittlepocketpet_bot'
+
+function openBotForGeo() {
+  const url = `https://t.me/${BOT_USERNAME}?start=geo`;
+  const tg = window.Telegram?.WebApp;
+
+  if (tg && typeof tg.openTelegramLink === "function") {
+    tg.openTelegramLink(url);
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
 </script>
 
 <template>
@@ -68,11 +82,13 @@ function formatFullNumber(num) {
             <!-- Сообщение, если геоданные / погода по гео недоступны -->
             <div
                 v-if="!weatherData"
-                class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium"
+                @click="openBotForGeo"
+                role="button"
+                tabindex="0"
+                @keydown.enter="openBotForGeo"
+                class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium cursor-pointer active:scale-[0.99] transition"
             >
-              {{
-                $t('no_geo')
-              }}
+              {{ $t('geo.no_geo') }}
             </div>
 
             <!-- Переключатель вкладок -->

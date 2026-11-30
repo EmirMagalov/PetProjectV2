@@ -27,7 +27,29 @@ const snowflakes = Array.from({ length: 30 }, () => ({
 <template>
   <Transition name="weather-fade">
     <div  class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-
+      <!-- 🌫️ ТУМАН (мягкие статичные облачка, чуть плотнее) -->
+      <div v-if="weatherFlags.isFog" class="fog-clouds-container">
+        <div class="fog-puff fog-puff-1"></div>
+        <div class="fog-puff fog-puff-2"></div>
+        <div class="fog-puff fog-puff-3"></div>
+        <div class="fog-puff fog-puff-4"></div>
+        <div class="fog-puff fog-puff-5"></div>
+        <div class="fog-puff fog-puff-6"></div>
+        <div class="fog-puff fog-puff-7"></div>
+        <div class="fog-puff fog-puff-8"></div>
+        <div class="fog-puff fog-puff-9"></div>
+        <div class="fog-puff fog-puff-10"></div>
+        <div class="fog-puff fog-puff-11"></div>
+        <div class="fog-puff fog-puff-12"></div>
+        <div class="fog-puff fog-puff-13"></div>
+        <div class="fog-puff fog-puff-14"></div>
+        <div class="fog-puff fog-puff-15"></div>
+        <div class="fog-puff fog-puff-16"></div>
+        <div class="fog-puff fog-puff-17"></div>
+        <div class="fog-puff fog-puff-18"></div>
+        <div class="fog-puff fog-puff-19"></div>
+        <div class="fog-puff fog-puff-20"></div>
+      </div>
       <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
       <div v-if="weatherFlags.isRain ">
         <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
@@ -63,6 +85,50 @@ const snowflakes = Array.from({ length: 30 }, () => ({
 </template>
 
 <style scoped>
+
+/* 🌫️ Статичный туман облачками */
+.fog-clouds-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fog-puff {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(
+      circle at 45% 45%,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(232, 244, 248, 0.48) 55%,
+      rgba(232, 244, 248, 0) 78%
+  );
+  filter: blur(5px);
+}
+
+.fog-puff-1  { width: 115px; height: 34px; top: 18%; left: 2%;   opacity: 0.86; }
+.fog-puff-2  { width: 130px; height: 36px; top: 20%; left: 34%;  opacity: 0.88; }
+.fog-puff-3  { width: 115px; height: 32px; top: 22%; left: 68%;  opacity: 0.84; }
+.fog-puff-4  { width: 125px; height: 35px; top: 30%; left: 16%;  opacity: 0.85; }
+.fog-puff-5  { width: 140px; height: 38px; top: 32%; left: 46%;  opacity: 0.92; }
+.fog-puff-6  { width: 110px; height: 31px; top: 35%; left: 74%;  opacity: 0.82; }
+.fog-puff-7  { width: 120px; height: 34px; top: 43%; left: -4%;  opacity: 0.88; }
+.fog-puff-8  { width: 135px; height: 37px; top: 45%; left: 28%;  opacity: 0.94; }
+.fog-puff-9  { width: 145px; height: 40px; top: 48%; left: 56%;  opacity: 0.90; }
+.fog-puff-10 { width: 115px; height: 32px; top: 52%; left: 8%;   opacity: 0.85; }
+.fog-puff-11 { width: 130px; height: 36px; top: 56%; left: 38%;  opacity: 0.96; }
+.fog-puff-12 { width: 125px; height: 35px; top: 58%; left: 68%;  opacity: 0.88; }
+.fog-puff-13 { width: 120px; height: 33px; top: 65%; left: 2%;   opacity: 0.90; }
+.fog-puff-14 { width: 140px; height: 38px; top: 67%; left: 26%;  opacity: 0.92; }
+.fog-puff-15 { width: 135px; height: 36px; top: 69%; left: 54%;  opacity: 0.94; }
+.fog-puff-16 { width: 115px; height: 32px; top: 74%; left: 75%;  opacity: 0.84; }
+.fog-puff-17 { width: 130px; height: 35px; top: 78%; left: 14%;  opacity: 0.88; }
+.fog-puff-18 { width: 145px; height: 40px; top: 81%; left: 42%;  opacity: 0.90; }
+.fog-puff-19 { width: 120px; height: 33px; top: 86%; left: 64%;  opacity: 0.86; }
+.fog-puff-20 { width: 125px; height: 34px; top: 88%; left: 24%;  opacity: 0.85; }
+
 .weather-container {
   position: absolute;
   inset: 0;

@@ -1,11 +1,9 @@
 from urllib.parse import quote
-from aiogram import F
 import time
-from aiogram import Router, types, Bot
+from aiogram import F, Router, types, Bot
 from aiogram.filters import Command, CommandObject
-from common.config import settings
+from common.config import settings, ADMIN_IDS
 from backend.models.pet import Pet as PetModel
-from common.config import ADMIN_IDS
 
 user_router = Router()
 
@@ -34,7 +32,12 @@ MESSAGES = {
             "Invite friends via your link and get bonuses!\n"
             "👤 Friends invited: <b>{invited_count}</b>\n\n"
             "🔗 Your link:\n<code>{ref_link}</code>"
-        )
+        ),
+
+        "geo_prompt": "📍 Tap the button below to share your location so the game can show local weather:",
+        "geo_btn": "📍 Send location",
+        "geo_saved": "✅ Location saved! Return to the game — the weather will update automatically.",
+        "geo_no_pet": "⚠️ Pet profile not found. Open the game first via /start.",
     },
     "ru": {
         "default_name": "Игрок",
@@ -57,7 +60,12 @@ MESSAGES = {
             "Приглашайте друзей по своей ссылке и получайте бонусы!\n"
             "👤 Приглашено друзей: <b>{invited_count}</b>\n\n"
             "🔗 Ваша ссылка:\n<code>{ref_link}</code>"
-        )
+        ),
+
+        "geo_prompt": "📍 Нажми кнопку ниже, чтобы отправить геопозицию для отображения погоды в игре:",
+        "geo_btn": "📍 Отправить геопозицию",
+        "geo_saved": "✅ Геопозиция сохранена! Возвращайся в игру — погода обновится автоматически.",
+        "geo_no_pet": "⚠️ Профиль питомца не найден. Сначала запусти игру через /start.",
     }
 }
 
@@ -88,14 +96,80 @@ def bonus(coins_amount, callback_data_str, lang="en"):
     return ref_keyboard
 
 
+def build_location_keyboard(lang: str = "en") -> types.ReplyKeyboardMarkup:
+    return types.ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                types.KeyboardButton(
+                    text=MESSAGES[lang]["geo_btn"],
+                    request_location=True,
+                )
+            ]
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=True,
+    )
+
+
+@user_router.message(Command("geo"))
+async def geo_command_handler(message: types.Message):
+    pet = await PetModel.filter(tg_id=message.from_user.id).first()
+    lang = get_lang(pet, message)
+    await message.answer(
+        MESSAGES[lang]["geo_prompt"],
+        reply_markup=build_location_keyboard(lang),
+    )
+
+
+@user_router.message(F.location)
+async def location_message_handler(message: types.Message):
+    tg_id = message.from_user.id
+    loc = message.location
+    pet = await PetModel.filter(tg_id=tg_id).first()
+    lang = get_lang(pet, message)
+
+    if not loc:
+        return
+
+    if not pet:
+        await message.answer(
+            MESSAGES[lang]["geo_no_pet"],
+            reply_markup=types.ReplyKeyboardRemove(),
+        )
+        return
+
+    pet.lat = float(loc.latitude)
+    pet.lon = float(loc.longitude)
+    pet.last_interaction = int(time.time())
+    await pet.save(update_fields=["lat", "lon", "last_interaction"])
+
+    webapp_url = f"{settings.DOMAIN}?lang={lang}"
+    open_game_kb = types.InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                types.InlineKeyboardButton(
+                    text=MESSAGES[lang]["open_game"],
+                    web_app=types.WebAppInfo(url=webapp_url),
+                )
+            ]
+        ]
+    )
+
+    await message.answer(
+        MESSAGES[lang]["geo_saved"],
+        reply_markup=types.ReplyKeyboardRemove(),
+    )
+    await message.answer(
+        MESSAGES[lang]["open_game"],
+        reply_markup=open_game_kb,
+    )
+
+
 @user_router.message(Command("start"))
 async def start_handler(message: types.Message, command: CommandObject, bot: Bot):
     tg_id = message.from_user.id
     first_name = message.from_user.first_name or "Player"
     username = message.from_user.username
-
-    # Определяем язык из телеграма или ставим 'en'
-    tg_lang = message.from_user.language_code if message.from_user.language_code in MESSAGES else "en"
 
     args = command.args
     start_param = args if (args and args.startswith("ref_")) else None
@@ -107,7 +181,6 @@ async def start_handler(message: types.Message, command: CommandObject, bot: Bot
 
     if not pet:
         is_new = True
-        # Если создаете питомца в базе, можно сразу прописывать language=tg_lang
 
         # Обрабатываем реферал, если передан параметр
         if start_param:
@@ -125,6 +198,15 @@ async def start_handler(message: types.Message, command: CommandObject, bot: Bot
 
     # Определяем язык для ответов (по умолчанию 'en')
     lang = get_lang(pet, message)
+
+    # Если открыли бота по ссылке ?start=geo — сразу даём кнопку отправки геолокации
+    if args == "geo":
+        await message.answer(
+            MESSAGES[lang]["geo_prompt"],
+            reply_markup=build_location_keyboard(lang),
+        )
+        return
+
     webapp_url = f"{settings.DOMAIN}?lang={lang}"
     # 2. Кнопка открытия игры
     keyboard = types.InlineKeyboardMarkup(

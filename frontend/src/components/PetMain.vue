@@ -42,9 +42,9 @@ import MoodModal from "@/components/moodModal.vue";
 import {
   fetchWeather,
   geoPermissionState,
-  geoSkipped,
+  geoSkipped, hasSavedCoords,
   resetGeoSkip,
-  skipGeo,
+  skipGeo, syncCoordsFromBackend,
   weatherData,
   weatherFlags
 } from "@/scripts/weather.js";
@@ -250,20 +250,19 @@ let clockInterval = null;
 const isFetchingWeather = ref(false);
 const hasCheckedWeather = ref(false);
 const geoDismissed = ref(false);
+const showGeoPromptModal = ref(false);
 
+// Показываем оверлей загрузки только когда пользователь уже подтвердил и идёт сам запрос
 const showGeoOverlay = computed(() => {
-  if (isLoading.value || geoDismissed.value || geoSkipped.value) return false;
-  if (weatherData.value) return false;
-  if (geoPermissionState.value === "denied") return false;
-
-  if (isFetchingWeather.value) return true;
-  if (!hasCheckedWeather.value && geoPermissionState.value === "prompt") return true;
-
-  return false;
+  if (isLoading.value || showGeoPromptModal.value || geoDismissed.value || geoSkipped.value) {
+    return false;
+  }
+  return isFetchingWeather.value;
 });
 
 watch(geoPermissionState, (state) => {
   if (state === "denied") {
+    showGeoPromptModal.value = false;
     geoDismissed.value = true;
   }
 });
@@ -271,7 +270,49 @@ watch(geoPermissionState, (state) => {
 function dismissGeoOverlay() {
   skipGeo();
   geoDismissed.value = true;
+  isFetchingWeather.value = false;
+  fetchWeather();
 }
+
+async function requestGeoFromModal() {
+  setGeoPromptSkipped(false);
+  showGeoPromptModal.value = false;
+  resetGeoSkip();
+  geoDismissed.value = false;
+  isFetchingWeather.value = true;
+
+  try {
+    await fetchWeather({force: true, forceGeo: true});
+  } finally {
+    isFetchingWeather.value = false;
+    hasCheckedWeather.value = true;
+  }
+}
+
+function skipGeoFromModal() {
+  setGeoPromptSkipped(true);
+  skipGeo();
+  geoDismissed.value = true;
+  showGeoPromptModal.value = false;
+  isFetchingWeather.value = false;
+  fetchWeather();
+}
+
+const GEO_PROMPT_SKIPPED_KEY = "geo_prompt_skipped";
+
+function isGeoPromptSkipped() {
+  return localStorage.getItem(GEO_PROMPT_SKIPPED_KEY) === "1";
+}
+
+function setGeoPromptSkipped(value) {
+  if (value) {
+    localStorage.setItem(GEO_PROMPT_SKIPPED_KEY, "1");
+  } else {
+    localStorage.removeItem(GEO_PROMPT_SKIPPED_KEY);
+  }
+}
+
+
 onMounted(async () => {
   if (window.Telegram?.WebApp) {
     const tg = window.Telegram.WebApp
@@ -294,6 +335,7 @@ onMounted(async () => {
   setTimeout(() => {
     isLoading.value = false;
   }, 800);
+  await syncCoordsFromBackend()
   const urlParams = new URLSearchParams(window.location.search);
   const urlLang = urlParams.get('lang');
   if (urlLang && (urlLang === 'ru' || urlLang === 'en')) {
@@ -340,16 +382,31 @@ onMounted(async () => {
     // Небольшая задержка, чтобы компонент успел смонтироваться и очередь статусов отработала корректно
     showStatus('levelUp');
   }
-  isFetchingWeather.value = true;
-  try {
-    geoDismissed.value = false;
-    resetGeoSkip();
-    await fetchWeather();
-  } catch (err) {
-  } finally {
-    isFetchingWeather.value = false;
+  setTimeout(async () => {
+    isLoading.value = false;
+
+    if (hasSavedCoords() || weatherData.value) {
+      isFetchingWeather.value = true;
+      try {
+        await fetchWeather();
+
+      } finally {
+        isFetchingWeather.value = false;
+        hasCheckedWeather.value = true;
+      }
+      return;
+    }
+
     hasCheckedWeather.value = true;
-  }
+    if (
+        !isGeoPromptSkipped() &&
+        !geoSkipped.value &&
+        !geoDismissed.value &&
+        geoPermissionState.value !== "denied"
+    ) {
+      showGeoPromptModal.value = true;
+    }
+  }, 800);
 })
 
 onUnmounted(() => {
@@ -398,14 +455,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
     pupilOffset.value = {x: 0, y: 0}; // Возвращаем глаза в центр
     return;
   }
-  // 🛑 ДОПОЛНИТЕЛЬНОЕ УСЛОВИЕ РАННЕЙ ОСТАНОВКИ:
-  // Если мяч упал на пол (например, Y >= 250) — перестаем следить раньше
-  // const floorThreshold = 215; // Настрой под высоту своего пола
-  // if (ballY >= floorThreshold) {
-  //   pupilOffset.value = { x: 0, y: 0 }; // Глаза смотрят прямо / расслабленно
-  //   return;
-  // }
-  // Считаем разницу между мячом и центром головы питомца
+
   const dx = ballX - centerX;
   const dy = ballY - centerY;
 
@@ -421,6 +471,8 @@ function handleBallTracking(ballX, ballY, isMoving) {
   // Передвигаем зрачки
   pupilOffset.value = {x: nx, y: ny};
 }
+
+
 </script>
 
 <template>
@@ -453,22 +505,53 @@ function handleBallTracking(ballX, ballY, isMoving) {
       <div class="mt-4 w-6 h-6 border-2 border-amber-400/30 border-t-amber-400 rounded-full animate-spin"></div>
     </div>
   </Transition>
+  <div
+      v-if="showGeoPromptModal"
+      class="fixed inset-0 z-[9600] flex items-center justify-center bg-black/50 backdrop-blur-xs px-4"
+  >
+    <div class="w-full max-w-xs rounded-2xl bg-[#FADCCC] border-2 border-amber-400/70 p-5 text-amber-950 shadow-2xl">
+      <h3 class="text-base font-extrabold text-amber-900 mb-2">
+        {{ $t('geo.geo_modal_title') }}
+      </h3>
+      <p class="text-xs leading-relaxed text-amber-950/90 mb-4">
+        {{ $t('geo.geo_modal_reason') }}
+      </p>
+
+      <div class="flex flex-col gap-2">
+        <button
+            type="button"
+            @click="requestGeoFromModal"
+            class="w-full py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer transition"
+        >
+          {{ $t('geo.geo_allow_btn') }}
+        </button>
+        <button
+            type="button"
+            @click="skipGeoFromModal"
+            class="w-full py-2 px-3 rounded-xl bg-amber-900/10 hover:bg-amber-900/20 text-amber-900 text-xs font-bold cursor-pointer transition"
+        >
+          {{ $t('skip') }}
+        </button>
+      </div>
+    </div>
+  </div>
   <!-- Отдельный экран/оверлей ожидания геоданных после основного лоадера -->
   <div
       v-if="showGeoOverlay"
       class="fixed inset-0 z-[9500] flex flex-col items-center justify-center bg-[#ABD7DD]/90 backdrop-blur-sm text-[#D18900] px-4"
   >
-    <div class="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl bg-[#FADCCC] border-2 border-amber-400/60 shadow-2xl">
+    <div
+        class="flex flex-col items-center gap-3 px-6 py-5 rounded-2xl bg-[#FADCCC] border-2 border-amber-400/60 shadow-2xl">
       <div class="w-8 h-8 border-3 border-amber-500/30 border-t-amber-600 rounded-full animate-spin"></div>
       <span class="font-extrabold tracking-wider text-xs uppercase text-center">
-      {{ $t('geo_loading') }}
+      {{ $t('geo.geo_loading') }}
     </span>
       <button
           type="button"
           @click="dismissGeoOverlay"
           class="mt-1 text-[11px] px-3 py-1 rounded-lg bg-amber-600/15 hover:bg-amber-600/25 text-amber-900 font-bold cursor-pointer"
       >
-        {{ $t('skip')}}
+        {{ $t('geo.skip') }}
       </button>
     </div>
   </div>
@@ -508,7 +591,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
               <SunAndMoon/>
               <Clouds/>
-              <rain/>
+
 
               <!-- Фон локации -->
               <div class="absolute inset-0 pointer-events-none transition-all duration-1000 ease-in-out "
@@ -553,6 +636,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
                        class="absolute top-0 z-0 w-[320px] h-[270px]">
                 </div>
                 <Nameplate class="pointer-events-auto"/>
+                <Rain/>
               </div>
 
 
@@ -576,7 +660,9 @@ function handleBallTracking(ballX, ballY, isMoving) {
       {{ Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + ' °C' : '' }}
     </span>
                   <span class="text-[9px] text-black">
-      {{ Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("kph") : '' }}
+      {{
+                      Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("kph") : ''
+                    }}
     </span>
                 </div>
               </div>
@@ -698,10 +784,10 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
   </div>
   <TutorialOverlay/>
-  <FortuneWheel/>
+  <FortuneWheel v-if="!showGeoPromptModal && !showGeoOverlay"/>
   <PetSideMenu/>
   <PetActivity/>
-  <moodModal/>
+  <moodModal v-if="!showGeoPromptModal && !showGeoOverlay"/>
   <ShopModal :is-open="isShopOpen" @close="isShopOpen = false"/>
 
 </template>

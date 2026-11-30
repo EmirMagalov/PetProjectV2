@@ -1,9 +1,12 @@
 import { ref, computed } from "vue";
 import axios from "axios";
-import { API_URL } from "@/scripts/api.js";
+import {API_URL, tgId} from "@/scripts/api.js";
 
-const WEATHER_TTL_MS = 20 * 60 * 1000; // 20 минут
-const STORAGE_KEY = "pet_weather_cache_v1";
+const WEATHER_TTL_MS = 20 * 60 * 1000; // 20 минут для погоды
+const COORDS_TTL_MS = 12 * 60 * 60 * 1000; // 12 часов для локального кэша координат
+
+const WEATHER_STORAGE_KEY = "pet_weather_cache_v1";
+const COORDS_STORAGE_KEY = "pet_geo_coords_cache_v1";
 
 export const weatherData = ref(null);
 export const weatherLoading = ref(false);
@@ -11,12 +14,19 @@ export const weatherError = ref("");
 export const geoPermissionState = ref("unknown");
 export const geoSkipped = ref(false);
 
-let memoryCache = null;
+let memoryWeatherCache = null;
+let memoryCoordsCache = null;
 let inflightPromise = null;
 let permissionStatusRef = null;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function getTgId() {
+    const rawId =
+        window.Telegram?.WebApp?.initDataUnsafe?.user?.id ??
+        (typeof tgId !== "undefined" ? tgId : null);
 
+    const num = Number(rawId);
+    return Number.isSafeInteger(num) && num > 0 ? num : null;
+}
 export function skipGeo() {
     geoSkipped.value = true;
 }
@@ -103,17 +113,17 @@ export function getWeatherFlags(data) {
 
 export const weatherFlags = computed(() => getWeatherFlags(weatherData.value));
 
-function readCachedEntry() {
-    if (memoryCache?.payload) {
-        return memoryCache;
+function readCachedWeather() {
+    if (memoryWeatherCache?.payload) {
+        return memoryWeatherCache;
     }
 
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(WEATHER_STORAGE_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed.savedAt === "number" && parsed.payload) {
-            memoryCache = parsed;
+            memoryWeatherCache = parsed;
             return parsed;
         }
     } catch {
@@ -125,12 +135,120 @@ function readCachedEntry() {
 
 function writeCachedWeather(payload) {
     const entry = { savedAt: Date.now(), payload };
-    memoryCache = entry;
+    memoryWeatherCache = entry;
     try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(entry));
+        localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(entry));
     } catch {
         // игнорируем ошибки записи localStorage
     }
+}
+
+function clearCachedWeather() {
+    memoryWeatherCache = null;
+    try {
+        localStorage.removeItem(WEATHER_STORAGE_KEY);
+    } catch {
+        // игнорируем ошибки очистки localStorage
+    }
+}
+
+function isSameCoords(a, b) {
+    if (!a || !b) return false;
+    return Math.abs(a.lat - b.lat) < 0.0001 && Math.abs(a.lon - b.lon) < 0.0001;
+}
+
+function readCachedCoords({ allowExpired = false } = {}) {
+    let entry = memoryCoordsCache;
+
+    if (!entry?.coords) {
+        try {
+            const raw = localStorage.getItem(COORDS_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (
+                    parsed &&
+                    typeof parsed.savedAt === "number" &&
+                    typeof parsed.coords?.lat === "number" &&
+                    typeof parsed.coords?.lon === "number"
+                ) {
+                    memoryCoordsCache = parsed;
+                    entry = parsed;
+                }
+            }
+        } catch {
+            // игнорируем ошибки чтения localStorage
+        }
+    }
+
+    if (!entry?.coords) return null;
+
+    const isFresh = Date.now() - entry.savedAt < COORDS_TTL_MS;
+    if (isFresh || allowExpired) {
+        return entry.coords;
+    }
+
+    return null;
+}
+
+function writeCachedCoords(coords) {
+    const prev = readCachedCoords({ allowExpired: true });
+    const changed = !isSameCoords(prev, coords);
+
+    const entry = {
+        savedAt: Date.now(),
+        coords: { lat: coords.lat, lon: coords.lon },
+    };
+    memoryCoordsCache = entry;
+    try {
+        localStorage.setItem(COORDS_STORAGE_KEY, JSON.stringify(entry));
+    } catch {
+        // игнорируем ошибки записи localStorage
+    }
+
+    if (changed) {
+        clearCachedWeather();
+    }
+}
+
+export function applyCoordsFromServer(lat, lon) {
+    if (typeof lat !== "number" || typeof lon !== "number") return false;
+    if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
+    writeCachedCoords({ lat, lon });
+    return true;
+}
+
+async function saveCoordsToServer(coords) {
+    const tgId = getTgId();
+    if (!tgId) return;
+
+    try {
+        await axios.post(`${API_URL}/user/location`, {
+            tg_id: tgId,
+            lat: coords.lat,
+            lon: coords.lon,
+        });
+    } catch {
+        // не блокируем работу игры при сетевой ошибке
+    }
+}
+
+export async function syncCoordsFromBackend() {
+    const tgId = getTgId();
+    if (!tgId) return false;
+
+    try {
+        const { data } = await axios.get(`${API_URL}/user/location`, {
+            params: { tg_id: tgId },
+            timeout: 5000,
+        });
+        if (typeof data?.lat === "number" && typeof data?.lon === "number") {
+            return applyCoordsFromServer(data.lat, data.lon);
+        }
+    } catch {
+        // игнорируем ошибку сети и опираемся на локальный кэш
+    }
+
+    return false;
 }
 
 function normalizeWeather(data) {
@@ -141,26 +259,20 @@ function normalizeWeather(data) {
     };
 }
 
-function requestPositionOnce(timeoutMs = 8000) {
+function requestPositionOnce() {
     return new Promise((resolve) => {
         if (geoSkipped.value) {
             resolve({ coords: null, denied: false });
             return;
         }
 
-        let settled = false;
-        const timer = setTimeout(() => {
-            if (!settled) {
-                settled = true;
-                resolve({ coords: null, denied: false });
-            }
-        }, timeoutMs);
+        if (!navigator?.geolocation) {
+            resolve({ coords: null, denied: false });
+            return;
+        }
 
         navigator.geolocation.getCurrentPosition(
             (pos) => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
                 resolve({
                     coords: {
                         lat: pos.coords.latitude,
@@ -170,9 +282,6 @@ function requestPositionOnce(timeoutMs = 8000) {
                 });
             },
             (err) => {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
                 const denied = err?.code === 1;
                 if (denied) {
                     geoPermissionState.value = "denied";
@@ -182,58 +291,59 @@ function requestPositionOnce(timeoutMs = 8000) {
             },
             {
                 enableHighAccuracy: false,
-                timeout: timeoutMs,
-                maximumAge: 30000,
+                timeout: 60000,
+                maximumAge: 60000,
             }
         );
     });
 }
 
-async function getBrowserCoords(timeoutMs = 8000, maxAttempts = 3) {
+async function getBrowserCoords(timeoutMs = 8000) {
+    if (geoSkipped.value) {
+        return null;
+    }
+
     if (!navigator?.geolocation) {
         geoPermissionState.value = "unsupported";
         return null;
     }
 
     const perm = await syncGeoPermission();
-    if (perm?.state === "denied" || geoSkipped.value) {
+    if (perm?.state === "denied") {
         return null;
     }
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        if (geoSkipped.value) {
-            return null;
-        }
-
-        const { coords, denied } = await requestPositionOnce(timeoutMs);
-        if (coords) {
-            syncGeoPermission();
-            return coords;
-        }
-
-        if (denied || geoSkipped.value) {
-            return null;
-        }
-
-        const latestPerm = await syncGeoPermission();
-        if (latestPerm?.state === "denied" || geoSkipped.value) {
-            return null;
-        }
-
-        if (attempt < maxAttempts) {
-            await sleep(600);
-        }
+    const { coords } = await requestPositionOnce(timeoutMs);
+    if (coords) {
+        writeCachedCoords(coords);
+        await saveCoordsToServer(coords);
+        await syncGeoPermission();
+        return coords;
     }
 
     return null;
 }
 
-async function runWeatherFetch() {
+async function runWeatherFetch({ forceGeo = false } = {}) {
     weatherLoading.value = true;
     weatherError.value = "";
 
     try {
-        const coords = await getBrowserCoords();
+        let coords = null;
+
+        if (!forceGeo) {
+            coords = readCachedCoords({ allowExpired: false });
+        }
+
+        if (!coords && !geoSkipped.value) {
+            coords = await getBrowserCoords();
+        }
+
+        // Если свежие координаты не получили (или юзер скипнул запрос гео), берём сохранённые
+        if (!coords && geoPermissionState.value !== "denied") {
+            coords = readCachedCoords({ allowExpired: true });
+        }
+
         if (!coords) {
             if (!weatherData.value && !geoSkipped.value) {
                 weatherError.value = "Geolocation unavailable or denied";
@@ -241,14 +351,12 @@ async function runWeatherFetch() {
             return weatherData.value;
         }
 
-        if (geoSkipped.value) {
-            return weatherData.value;
-        }
-
+        const tgId = getTgId();
         const { data } = await axios.get(`${API_URL}/weather`, {
             params: {
                 lat: coords.lat,
                 lon: coords.lon,
+                ...(tgId ? { tg_id: tgId } : {}),
             },
             timeout: 8000,
         });
@@ -267,25 +375,25 @@ async function runWeatherFetch() {
     }
 }
 
-function startBackgroundRefresh() {
+function startBackgroundRefresh({ forceGeo = false } = {}) {
     if (inflightPromise) {
         return inflightPromise;
     }
 
-    inflightPromise = runWeatherFetch().finally(() => {
+    inflightPromise = runWeatherFetch({ forceGeo }).finally(() => {
         inflightPromise = null;
     });
 
     return inflightPromise;
 }
 
-export async function fetchWeather({ force = false } = {}) {
+export async function fetchWeather({ force = false, forceGeo = false } = {}) {
     await syncGeoPermission();
 
-    const entry = readCachedEntry();
+    const entry = readCachedWeather();
     const isFresh = entry ? Date.now() - entry.savedAt < WEATHER_TTL_MS : false;
 
-    if (!force && entry?.payload) {
+    if (!force && !forceGeo && entry?.payload) {
         weatherData.value = normalizeWeather(entry.payload);
         weatherError.value = "";
 
@@ -293,9 +401,13 @@ export async function fetchWeather({ force = false } = {}) {
             return weatherData.value;
         }
 
-        startBackgroundRefresh();
+        startBackgroundRefresh({ forceGeo: false });
         return weatherData.value;
     }
 
-    return startBackgroundRefresh();
+    return startBackgroundRefresh({ forceGeo });
+}
+
+export function hasSavedCoords() {
+    return Boolean(readCachedCoords({ allowExpired: true }));
 }
