@@ -9,7 +9,7 @@ from backend.models.pet import Pet  # замени на свой путь имп
 weather_router = APIRouter(prefix="/api", tags=["api"])
 
 WEATHER_CACHE: dict[tuple[float, float], tuple[float, dict]] = {}
-WEATHER_TTL_SECONDS = 1500  # 25 минут
+WEATHER_TTL_SECONDS = 1800  # 30 минут
 
 
 class LocationIn(BaseModel):
