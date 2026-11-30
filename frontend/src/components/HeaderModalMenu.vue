@@ -11,6 +11,7 @@ import {weatherData} from "@/scripts/weather.js";
 
 // 🎯 Делаем вкладку "Задания" первой по умолчанию
 const activeTab = ref('stats');
+const settingsHint = ref('');
 
 // 🌐 Функция переключения языка
 const changeLanguage = async (lang) => {
@@ -29,6 +30,36 @@ const changeLanguage = async (lang) => {
 function formatFullNumber(num) {
   if (num === undefined || num === null) return '0';
   return num.toLocaleString('ru-RU');
+}
+
+function openGeoSettings() {
+  settingsHint.value = '';
+  const locManager = window.Telegram?.WebApp?.LocationManager;
+
+  if (!locManager || typeof locManager.openSettings !== 'function') {
+    settingsHint.value =
+        i18n.global.locale.value === 'ru'
+            ? 'Открой настройки Telegram или телефона вручную и разреши геопозицию.'
+            : 'Open Telegram or phone settings manually and allow location access.';
+    return;
+  }
+
+  const triggerOpen = () => {
+    try {
+      locManager.openSettings();
+    } catch {
+      settingsHint.value =
+          i18n.global.locale.value === 'ru'
+              ? 'Не удалось открыть настройки автоматически — проверь разрешения Telegram.'
+              : 'Could not open settings automatically — check Telegram permissions.';
+    }
+  };
+
+  if (typeof locManager.init === 'function') {
+    locManager.init(triggerOpen);
+  } else {
+    triggerOpen();
+  }
 }
 </script>
 
@@ -65,14 +96,22 @@ function formatFullNumber(num) {
               </div>
             </div>
 
-            <!-- Сообщение, если геоданные / погода по гео недоступны -->
+            <!-- Сообщение и кнопка перехода в настройки, если геоданные недоступны -->
             <div
                 v-if="!weatherData"
-                class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium"
+                class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium flex flex-col gap-1.5"
             >
-              {{
-                $t('no_geo')
-              }}
+              <span>{{ $t('no_geo') }}</span>
+              <button
+                  type="button"
+                  @click="openGeoSettings"
+                  class="self-start px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold transition-colors active:scale-95 cursor-pointer"
+              >
+                {{ $i18n.locale === 'ru' ? 'Открыть настройки гео' : 'Open geo settings' }}
+              </button>
+              <span v-if="settingsHint" class="text-[10px] text-amber-800">
+                {{ settingsHint }}
+              </span>
             </div>
 
             <!-- Переключатель вкладок -->
