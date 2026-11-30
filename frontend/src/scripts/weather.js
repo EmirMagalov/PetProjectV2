@@ -1,9 +1,10 @@
 import { ref, computed } from "vue";
 import axios from "axios";
-import {API_URL, tgId} from "@/scripts/api.js";
+import { API_URL, tgId } from "@/scripts/api.js";
 
-const WEATHER_TTL_MS = 20 * 60 * 1000; // 20 минут для погоды
+const WEATHER_TTL_MS = 10 * 60 * 1000; // 10 минут для погоды
 const COORDS_TTL_MS = 12 * 60 * 60 * 1000; // 12 часов для локального кэша координат
+const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 
 const WEATHER_STORAGE_KEY = "pet_weather_cache_v1";
 const COORDS_STORAGE_KEY = "pet_geo_coords_cache_v1";
@@ -27,6 +28,7 @@ function getTgId() {
     const num = Number(rawId);
     return Number.isSafeInteger(num) && num > 0 ? num : null;
 }
+
 export function skipGeo() {
     geoSkipped.value = true;
 }
@@ -64,7 +66,7 @@ export function mapWeatherCode(code) {
     if (c === 2 || c === 3) return "cloudy";
     if (c === 45 || c === 48) return "fog";
     if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
-    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
+    if ((c >= 71 && c <= 77) || code === 85 || code === 86) return "snow";
     if (c >= 95) return "thunder";
     return "clear";
 }
@@ -112,6 +114,10 @@ export function getWeatherFlags(data) {
 }
 
 export const weatherFlags = computed(() => getWeatherFlags(weatherData.value));
+
+function roundCoord(val) {
+    return Math.round(Number(val) * 10) / 10;
+}
 
 function readCachedWeather() {
     if (memoryWeatherCache?.payload) {
@@ -259,6 +265,47 @@ function normalizeWeather(data) {
     };
 }
 
+async function requestOpenMeteo(lat, lon) {
+    if (
+        typeof lat !== "number" ||
+        typeof lon !== "number" ||
+        Number.isNaN(lat) ||
+        Number.isNaN(lon) ||
+        lat < -90 ||
+        lat > 90 ||
+        lon < -180 ||
+        lon > 180
+    ) {
+        throw new Error("Invalid coordinates");
+    }
+
+    const gridLat = roundCoord(lat);
+    const gridLon = roundCoord(lon);
+
+    const { data: raw } = await axios.get(OPEN_METEO_URL, {
+        params: {
+            latitude: gridLat,
+            longitude: gridLon,
+            current: "temperature_2m,weather_code,is_day,wind_speed_10m",
+            timezone: "auto",
+        },
+        timeout: 8000,
+    });
+
+    const current = raw?.current || {};
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    return {
+        region: { lat: gridLat, lon: gridLon },
+        temperature: current.temperature_2m ?? null,
+        weather_code: current.weather_code ?? null,
+        is_day: current.is_day ?? null,
+        wind_speed: current.wind_speed_10m ?? null,
+        updated_at: nowSec,
+        cached: false,
+    };
+}
+
 function requestPositionOnce() {
     return new Promise((resolve) => {
         if (geoSkipped.value) {
@@ -298,7 +345,7 @@ function requestPositionOnce() {
     });
 }
 
-async function getBrowserCoords(timeoutMs = 8000) {
+async function getBrowserCoords() {
     if (geoSkipped.value) {
         return null;
     }
@@ -313,8 +360,9 @@ async function getBrowserCoords(timeoutMs = 8000) {
         return null;
     }
 
-    const { coords } = await requestPositionOnce(timeoutMs);
+    const { coords } = await requestPositionOnce();
     if (coords) {
+        // Сохраняем в кэш и на бэкенд только свежие координаты из браузера
         writeCachedCoords(coords);
         await saveCoordsToServer(coords);
         await syncGeoPermission();
@@ -329,19 +377,15 @@ async function runWeatherFetch({ forceGeo = false } = {}) {
     weatherError.value = "";
 
     try {
-        let coords = null;
+        // Сначала берём любые уже сохранённые координаты (из БД или локального кэша)
+        let coords = readCachedCoords({ allowExpired: true });
 
-        if (!forceGeo) {
-            coords = readCachedCoords({ allowExpired: false });
-        }
-
-        if (!coords && !geoSkipped.value) {
-            coords = await getBrowserCoords();
-        }
-
-        // Если свежие координаты не получили (или юзер скипнул запрос гео), берём сохранённые
-        if (!coords && geoPermissionState.value !== "denied") {
-            coords = readCachedCoords({ allowExpired: true });
+        // Запрашиваем браузер только если координат нет вообще, либо при явном forceGeo
+        if ((!coords || forceGeo) && !geoSkipped.value) {
+            const freshCoords = await getBrowserCoords();
+            if (freshCoords) {
+                coords = freshCoords;
+            }
         }
 
         if (!coords) {
@@ -351,17 +395,8 @@ async function runWeatherFetch({ forceGeo = false } = {}) {
             return weatherData.value;
         }
 
-        const tgId = getTgId();
-        const { data } = await axios.get(`${API_URL}/weather`, {
-            params: {
-                lat: coords.lat,
-                lon: coords.lon,
-                ...(tgId ? { tg_id: tgId } : {}),
-            },
-            timeout: 8000,
-        });
-
-        const normalized = normalizeWeather(data);
+        const payload = await requestOpenMeteo(coords.lat, coords.lon);
+        const normalized = normalizeWeather(payload);
         weatherData.value = normalized;
         writeCachedWeather(normalized);
         return normalized;
@@ -394,7 +429,8 @@ export async function fetchWeather({ force = false, forceGeo = false } = {}) {
     const isFresh = entry ? Date.now() - entry.savedAt < WEATHER_TTL_MS : false;
 
     if (!force && !forceGeo && entry?.payload) {
-        weatherData.value = normalizeWeather(entry.payload);
+        const cachedPayload = { ...entry.payload, cached: true };
+        weatherData.value = normalizeWeather(cachedPayload);
         weatherError.value = "";
 
         if (isFresh) {
