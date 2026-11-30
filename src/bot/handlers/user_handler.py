@@ -37,7 +37,7 @@ MESSAGES = {
         "geo_prompt": "📍 Tap the button below to share your location so the game can show local weather:",
         "geo_btn": "📍 Send location",
         "geo_saved": "✅ Location saved! Return to the game — the weather will update automatically.",
-        "geo_no_pet": "⚠️ Pet profile not found. Open the game first via /start.",
+        "geo_no_pet": "⚠️ Pet profile not found. Open the game first.",
     },
     "ru": {
         "default_name": "Игрок",
@@ -65,7 +65,7 @@ MESSAGES = {
         "geo_prompt": "📍 Нажми кнопку ниже, чтобы отправить геопозицию для отображения погоды в игре:",
         "geo_btn": "📍 Отправить геопозицию",
         "geo_saved": "✅ Геопозиция сохранена! Возвращайся в игру — погода обновится автоматически.",
-        "geo_no_pet": "⚠️ Профиль питомца не найден. Сначала запусти игру через /start.",
+        "geo_no_pet": "⚠️ Профиль питомца не найден. Сначала запусти игру.",
     }
 }
 
