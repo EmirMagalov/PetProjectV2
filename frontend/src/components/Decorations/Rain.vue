@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue';
-import { isBadMood, gameData } from "@/scripts/useGameStore.js";
-import { weatherData, weatherFlags } from "@/scripts/weather.js";
+import { gameData } from "@/scripts/useGameStore.js";
+import { weatherFlags } from "@/scripts/weather.js";
 
 // Подставь свои пути или статические import'ы для картинок листьев
 const autumnLeafImages = [
@@ -17,7 +17,6 @@ const warmSeasonLeafImages = [
 ];
 
 // Проверяем текущий сезон
-const isWinter = computed(() => gameData.season === 'winter');
 
 const activeLeafImages = computed(() => {
   if (gameData.season === 'autumn') {
@@ -237,7 +236,7 @@ onUnmounted(() => {
       </div>
 
       <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
-      <div v-if="weatherFlags.isRain && !isWinter">
+      <div v-if="weatherFlags.isRain">
         <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
         <div class="weather-container">
           <div

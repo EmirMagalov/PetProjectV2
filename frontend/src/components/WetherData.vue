@@ -191,12 +191,12 @@ onBeforeUnmount(() => {
                   {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
                 </span>
               </template>
-              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">
-                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
-                <span class="leading-none text-center">
-                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}
-                </span>
-              </template>
+<!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
+<!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
+<!--                <span class="leading-none text-center">-->
+<!--                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}-->
+<!--                </span>-->
+<!--              </template>-->
               <template v-if="Number.isFinite(Number(weatherData?.humidity))">
                 <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
                 <span class="leading-none text-center">
