@@ -606,22 +606,23 @@ const seasonBgSrc = computed(() => {
 
 
               <!-- Фон локации -->
-              <div class="absolute inset-0 pointer-events-none transition-all duration-1000 ease-in-out "
-                   :class="gameData.sleep ? 'brightness-30' : 'brightness-100'">
+              <div class="absolute inset-0 pointer-events-none ">
                 <div v-show="location==='home' || location === 'food'">
-
                   <img
-
                       :src="`/location/home.webp?v=${APP_VERSION}`"
                       fetchpriority="high"
                       decoding="sync"
-                      class="w-[320px] h-[270px] relative z-5"
-
+                      class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
+                      :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-
-                  <img :src="seasonBgSrc" id="season-bg"
-                       alt="Season background"
-                       class="absolute top-0 z-0 w-[320px] h-[270px]">
+                  <WetherData />
+                  <img
+                      :src="seasonBgSrc"
+                      id="season-bg"
+                      alt="Season background"
+                      class="absolute top-0 z-0 w-[320px] h-[270px] sleep-fade-filter"
+                      :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
+                  />
                 </div>
 
                 <img
@@ -629,44 +630,61 @@ const seasonBgSrc = computed(() => {
                     :src="`/location/bath.webp?v=${APP_VERSION}`"
                     fetchpriority="high"
                     decoding="sync"
-                    class="w-[320px] h-[270px] "
-
+                    class="w-[320px] h-[270px] sleep-fade-filter"
+                    :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                 />
-                <div v-show="location==='bedroom'">
 
+                <div v-show="location === 'bedroom'">
                   <img
-
                       :src="`/location/bedroom.webp?v=${APP_VERSION}`"
                       fetchpriority="high"
                       decoding="sync"
-                      class="w-[320px] h-[270px] relative z-5"
-
+                      class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
+                      :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-
-                  <img :src="seasonBgSrc" id="season-bg"
-                       alt="Season background"
-                       class="absolute top-0 z-0 w-[320px] h-[270px]">
+                  <WetherData />
+                  <img
+                      :src="seasonBgSrc"
+                      id="season-bg"
+                      alt="Season background"
+                      class="absolute top-0 z-0 w-[320px] h-[270px] sleep-fade-filter"
+                      :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
+                  />
                 </div>
-                <Nameplate class="pointer-events-auto"/>
-                <WindyLeaves :location="location" /> <!-- <-- ДОБАВИТЬ СЮДА -->
-                <Rain/>
+
+                <Nameplate
+                    class="pointer-events-auto "
+                    :class="location === 'bedroom'?'sleep-fade-filter':''"
+                    :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
+                />
+                <WindyLeaves
+                    :location="location"
+                    class="sleep-fade-filter"
+                    :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
+                />
+                <Rain
+                    class="sleep-fade-filter"
+                    :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
+                />
               </div>
 
 
               <div
                   v-if="location==='home'|| location === 'food'"
-                  class="absolute right-11.5 top-23.5 text-[9.5px] leading-none text-red-600 font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  class="absolute right-11.5 top-25.5 z-10 text-[9.5px] leading-none text-red-600 font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
                   :class="{ 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)] text-red-500 brightness-125': gameData.sleep }"
               >
                 {{ currentTime }}
               </div>
               <div
-                  v-if="location === 'home' || location === 'food'"
-                  class="absolute right-10 top-25 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
-                  :class="gameData.sleep ? 'opacity-65 brightness-75' : 'opacity-100'"
+                  v-if="location==='bedroom'"
+                  class="absolute left-17 top-31 z-10 text-[9.5px] leading-none text-red-600 font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  :class="{ 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)] text-red-500 brightness-125': gameData.sleep }"
               >
-              <WetherData/>
+                {{ currentTime }}
               </div>
+
+
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
                 <div class="relative flex items-center justify-center p-12">
@@ -714,10 +732,9 @@ const seasonBgSrc = computed(() => {
                   @pointerup="handlePointerEnd"
                   @pointercancel="handlePointerEnd"
                   @pointerleave="handlePointerEnd"
-                  class="absolute inset-0 flex justify-center items-center cursor-pointer touch-none select-none transition-[filter,transform] duration-1000 ease-in-out"
-                  :class="[
-               gameData.sleep ? 'brightness-50' : 'brightness-100'
-                    ]"
+                  class="absolute inset-0 z-10 flex justify-center items-center cursor-pointer touch-none select-none"
+                  :class="location === 'bedroom'?'sleep-fade-filter':''"
+                  :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   style="will-change: filter; -webkit-backface-visibility: hidden;"
               >
 
@@ -884,5 +901,8 @@ const seasonBgSrc = computed(() => {
   animation: comboLevelBurst 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-
+.sleep-fade-filter {
+  transition: filter 1000ms ease-in-out;
+  will-change: filter;
+}
 </style>

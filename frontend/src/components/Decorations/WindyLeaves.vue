@@ -81,7 +81,7 @@ const visibleLayers = computed(() => {
   <Transition name="fade">
     <div
         v-if="shouldShow"
-        class="absolute inset-0 z-10 w-full h-full pointer-events-none overflow-hidden transition-opacity duration-1000"
+        class="absolute inset-0 z-0 w-full h-full pointer-events-none overflow-hidden transition-opacity duration-1000"
     >
       <img
           v-for="layer in visibleLayers"

@@ -476,7 +476,7 @@ async function requestOpenMeteo(lat, lon) {
     ) {
         throw new Error("Invalid coordinates");
     }
-    // 57.38029063869731, 51.75291752670077
+
     const gridLat = roundCoord(lat);
     const gridLon = roundCoord(lon);
 
@@ -484,7 +484,9 @@ async function requestOpenMeteo(lat, lon) {
         params: {
             latitude: gridLat,
             longitude: gridLon,
-            current: "temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
+            current: "temperature_2m,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
+            hourly: "precipitation_probability",
+            forecast_days: 1,
             timezone: "auto",
         },
         timeout: 8000,
@@ -493,9 +495,23 @@ async function requestOpenMeteo(lat, lon) {
     const current = raw?.current || {};
     const nowSec = Math.floor(Date.now() / 1000);
 
+    // Берём вероятность осадков для текущего часа из hourly
+    let precipProb = null;
+    const times = raw?.hourly?.time;
+    const probs = raw?.hourly?.precipitation_probability;
+    if (Array.isArray(times) && Array.isArray(probs) && times.length === probs.length) {
+        const currentHourPrefix = (current.time || "").slice(0, 13); // "YYYY-MM-DDTHH"
+        const idx = currentHourPrefix
+            ? times.findIndex((t) => typeof t === "string" && t.startsWith(currentHourPrefix))
+            : -1;
+        precipProb = idx >= 0 ? (probs[idx] ?? null) : (probs[0] ?? null);
+    }
+
     return {
         region: { lat: gridLat, lon: gridLon },
         temperature: current.temperature_2m ?? null,
+        humidity: current.relative_humidity_2m ?? null,
+        precipitation_probability: precipProb,
         weather_code: current.weather_code ?? null,
         is_day: current.is_day ?? null,
         wind_speed: current.wind_speed_10m ?? null,

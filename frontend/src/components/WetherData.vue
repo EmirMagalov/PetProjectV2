@@ -1,13 +1,15 @@
 <script setup>
-import {getDayAndMonth, weatherData} from "@/scripts/weather.js";
-import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
-import {gameData, scale} from "@/scripts/useGameStore.js";
+import { getDayAndMonth, weatherData } from "@/scripts/weather.js";
+import { APP_VERSION } from "@/scripts/imageVersion.js";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { gameData, scale, location } from "@/scripts/useGameStore.js";
 import i18n from "@/scripts/locales/i18n.js";
 
-const isLocOverflowing = ref(false);
 const weatherViewportRef = ref(null);
 const weatherContentRef = ref(null);
 const isWeatherOverflowing = ref(false);
+const marqueeDurationSec = ref(14);
+let lastMeasuredWidth = 0;
 
 const activeDateParts = computed(() => {
   const lang = gameData.language || i18n.global.locale.value || "en";
@@ -40,13 +42,36 @@ const activeLocationLabel = computed(() => {
 
 async function checkWeatherOverflow() {
   await nextTick();
-  const viewport = weatherViewportRef.value;
-  const content = weatherContentRef.value;
-  if (!viewport || !content) {
-    isWeatherOverflowing.value = false;
-    return;
-  }
-  isWeatherOverflowing.value = content.scrollWidth > viewport.clientWidth + 1;
+  requestAnimationFrame(() => {
+    const viewport = weatherViewportRef.value;
+    const content = weatherContentRef.value;
+    if (!viewport || !content) {
+      isWeatherOverflowing.value = false;
+      lastMeasuredWidth = 0;
+      return;
+    }
+
+    const firstItem = content.firstElementChild;
+    const currentScale = Number(scale.value) || 1;
+    const viewportWidth = viewport.getBoundingClientRect().width / currentScale;
+    const itemWidth = firstItem
+        ? firstItem.getBoundingClientRect().width / currentScale
+        : 0;
+
+    // Учитываем правый отступ pr-5 (20px), который есть у элемента при переполнении
+    const effectiveWidth = itemWidth;
+    const overflowing = effectiveWidth > viewportWidth + 1;
+    isWeatherOverflowing.value = overflowing;
+
+    // Обновляем длительность только если ширина реально изменилась больше чем на 4px,
+    // чтобы анимация не дёргалась от мелких пересчётов
+    if (overflowing && Math.abs(effectiveWidth - lastMeasuredWidth) > 4) {
+      lastMeasuredWidth = effectiveWidth;
+      marqueeDurationSec.value = Math.max(8, Math.round((effectiveWidth / 22) * 10) / 10);
+    } else if (!overflowing) {
+      lastMeasuredWidth = 0;
+    }
+  });
 }
 
 watch(
@@ -55,11 +80,15 @@ watch(
       () => activeDateParts.value?.weekdayDayMonth,
       () => weatherData.value?.temperature,
       () => weatherData.value?.wind_speed,
+      () => weatherData.value?.humidity,
+      () => weatherData.value?.precipitation_probability,
+      () => location.value,
       scale,
     ],
     () => {
       checkWeatherOverflow();
-    }
+    },
+    { immediate: true }
 );
 
 onMounted(() => {
@@ -74,89 +103,107 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-      v-if="weatherData"
-      class="w-20 flex border-7 border-white flex-col gap-1.5 px-0.5 py-1 rounded-[3px] bg-emerald-500/35 text-emerald-950 shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
+      v-if="location === 'home' || location === 'food' || location === 'bedroom'"
+      class="absolute -top-3 left-10 z-0 overflow-hidden leading-none font-bold pointer-events-none transition-all duration-500"
   >
-    <div ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
+    <div class="relative inline-flex flex-col items-center airship-bob">
+      <img
+          :src="`/gamePlay/airship.webp?v=${APP_VERSION}`"
+          alt="Airship"
+          class="w-27 max-w-none h-auto object-contain select-none sleep-fade-filter"
+          :class="gameData.sleep ? 'brightness-30' : 'brightness-100'"
+      />
+
       <div
-          ref="weatherContentRef"
-          class="flex items-center"
-          :class="isWeatherOverflowing ? 'widget-marquee-track w-max' : 'justify-center w-full'"
+          v-if="weatherData"
+          class="absolute w-20 h-7.5 text-[12px] left-3 top-7 text-orange-400 flex border-4 border-gray-400 flex-col justify-center gap-1.5 px-0.5 py-1 rounded-[3px] bg-black shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
       >
-        <!-- Основной блок данных -->
-        <div
-            class="flex flex-col items-center gap-1.5 shrink-0"
-            :class="{ 'pr-5': isWeatherOverflowing }"
-        >
-          <div class="flex items-center justify-center gap-1">
-            <span v-if="activeLocationLabel" class="text-[13px] leading-none text-black text-center">
-              {{ activeLocationLabel }}
-            </span>
-            <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-black shrink-0"></div>
-            <span class="text-[13px] leading-none text-black text-center">
-              {{ activeDateParts.weekdayDayMonth }}
-            </span>
-          </div>
+        <div ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
+          <div
+              ref="weatherContentRef"
+              :class="isWeatherOverflowing ? 'widget-marquee-track' : 'flex items-center justify-center w-full'"
+              :style="isWeatherOverflowing ? { animationDuration: `${marqueeDurationSec}s` } : null"
+          >
+            <!-- Блок 1 -->
+            <div
+                class="inline-flex items-center gap-1.5 shrink-0"
+                :class="{ 'pr-5': isWeatherOverflowing }"
+            >
+              <span v-if="activeLocationLabel" class="leading-none text-center">
+                {{ activeLocationLabel }}
+              </span>
+              <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+              <span class="leading-none text-center">
+                {{ activeDateParts.weekdayDayMonth }}
+              </span>
+              <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+              <span class="leading-none text-center">
+                {{
+                  Number.isFinite(Number(weatherData?.temperature))
+                      ? Math.round(Number(weatherData.temperature)) + ' °C'
+                      : ''
+                }}
+              </span>
+              <template v-if="Number.isFinite(Number(weatherData?.wind_speed))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
+                </span>
+              </template>
+              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}
+                </span>
+              </template>
+              <template v-if="Number.isFinite(Number(weatherData?.humidity))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.humidity") + ' ' + Math.round(Number(weatherData.humidity)) + "%" }}
+                </span>
+              </template>
+            </div>
 
-          <div class="h-[1px] w-full bg-black"></div>
-
-          <div class="flex items-center justify-center gap-1">
-            <span class="text-[13px] leading-none text-black text-center">
-              {{
-                Number.isFinite(Number(weatherData?.temperature))
-                    ? Math.round(Number(weatherData.temperature)) + ' °C'
-                    : ''
-              }}
-            </span>
-
-            <div class="h-2 w-[1px] bg-black shrink-0"></div>
-
-            <span class="text-[13px] leading-none text-black text-center">
-              {{
-                Number.isFinite(Number(weatherData?.wind_speed))
-                    ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph")
-                    : ''
-              }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Дубликат для бесшовной круговой прокрутки, когда данные не влезают -->
-        <div
-            v-if="isWeatherOverflowing"
-            aria-hidden="true"
-            class="flex flex-col items-center gap-1.5 shrink-0 pr-5"
-        >
-          <div class="flex items-center justify-center gap-1">
-            <span v-if="activeLocationLabel" class="text-[13px] leading-none text-black text-center">
-              {{ activeLocationLabel }}
-            </span>
-            <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-black shrink-0"></div>
-            <span class="text-[13px] leading-none text-black text-center">
-              {{ activeDateParts.weekdayDayMonth }}
-            </span>
-          </div>
-
-          <div class="h-[1px] w-full bg-black"></div>
-
-          <div class="flex items-center justify-center gap-1">
-            <span class="text-[13px] leading-none text-black text-center">
-              {{
-                Number.isFinite(Number(weatherData?.temperature))
-                    ? Math.round(Number(weatherData.temperature)) + ' °C'
-                    : ''
-              }}
-            </span>
-
-            <div class="h-2 w-[1px] bg-black shrink-0"></div>
-
-            <span class="text-[13px] leading-none text-black text-center">
-              {{
-                Number.isFinite(Number(weatherData?.wind_speed))
-                    ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph")
-                    : ''
-              }}
-            </span>
+            <!-- Блок 2 (точный дубликат) -->
+            <div
+                v-if="isWeatherOverflowing"
+                aria-hidden="true"
+                class="inline-flex items-center gap-1.5 shrink-0 pr-5"
+            >
+              <span v-if="activeLocationLabel" class="leading-none text-center">
+                {{ activeLocationLabel }}
+              </span>
+              <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+              <span class="leading-none text-center">
+                {{ activeDateParts.weekdayDayMonth }}
+              </span>
+              <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+              <span class="leading-none text-center">
+                {{
+                  Number.isFinite(Number(weatherData?.temperature))
+                      ? Math.round(Number(weatherData.temperature)) + ' °C'
+                      : ''
+                }}
+              </span>
+              <template v-if="Number.isFinite(Number(weatherData?.wind_speed))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
+                </span>
+              </template>
+              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}
+                </span>
+              </template>
+              <template v-if="Number.isFinite(Number(weatherData?.humidity))">
+                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                  {{ $t("geo.humidity") + ' ' + Math.round(Number(weatherData.humidity)) + "%" }}
+                </span>
+              </template>
+            </div>
           </div>
         </div>
       </div>
@@ -165,6 +212,20 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@keyframes airshipBob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.airship-bob {
+  animation: airshipBob 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
 @keyframes widgetMarquee {
   0% {
     transform: translate3d(0, 0, 0);
@@ -176,8 +237,15 @@ onBeforeUnmount(() => {
 
 .widget-marquee-track {
   display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
   width: max-content;
-  animation: widgetMarquee 7s linear infinite;
+  animation: widgetMarquee 14s linear infinite;
   will-change: transform;
+}
+
+.sleep-fade-filter {
+  transition: filter 1000ms ease-in-out;
+  will-change: filter;
 }
 </style>
