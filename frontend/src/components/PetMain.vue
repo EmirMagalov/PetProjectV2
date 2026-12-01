@@ -402,7 +402,6 @@ onMounted(async () => {
       isLoading.value = false
     }, 200)
   }
-  console.log(weatherFlags.value)
 })
 
 onUnmounted(() => {
