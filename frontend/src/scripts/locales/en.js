@@ -6,6 +6,7 @@ export default {
         geo_modal_title: "Live weather in game",
         geo_modal_reason: "Share your location so the in-game weather matches yours. You can always send it through our bot later",
         geo_allow_btn: "Share location",
+        geo_update_hint: "Send your new location in the bot",
         skip: "Hide",
         no_geo: "Location needed for weather. Tap here to send it in the bot",
         kph:' kph',

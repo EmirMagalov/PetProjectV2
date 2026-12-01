@@ -140,64 +140,7 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
                          :image="`/gamePlay/play_icon.webp?v=${APP_VERSION}`" name="Энергия" :value="gameData.funLevel"
                          color="#FF99FF"/>
           </div>
-          <div class="flex flex-col items-center shrink-0">
-            <!-- Иконка X5 -->
-<!--            <div-->
-<!--                class="relative w-8 h-8 transition-transform duration-100 -mt-2"-->
-<!--                :class="{-->
-<!--          'animate-combo-active z-10': progressX5 >= 100 && !isBothStatsZero,-->
-<!--          'scale-115': isClicking && progressX5 > 0 && progressX5 < 100 && !isBothStatsZero-->
-<!--        }"-->
-<!--            >-->
-<!--              <img :src="`/gamePlay/x5_combo_icons.webp?v=${APP_VERSION}`"-->
-<!--                   class="absolute inset-0 w-full h-full brightness-45 object-contain" alt="x5"/>-->
-<!--              <img-->
-<!--                  src="/gamePlay/x5_combo_icons.webp"-->
-<!--                  class="absolute inset-0 w-full h-full transition-all duration-75 ease-linear object-contain"-->
-<!--                  :class="{ ' brightness-125': progressX5 >= 100 && !isBothStatsZero, 'brightness-100': progressX5 < 100 && !isBothStatsZero }"-->
-<!--                  :style="{ clipPath: `inset(${isBothStatsZero ? '100%' : getClipInset(progressX5)})` }"-->
-<!--                  alt="x5"-->
-<!--              />-->
-<!--            </div>-->
-<!--            &lt;!&ndash; Иконка X3 &ndash;&gt;-->
-<!--            <div-->
-<!--                class="relative w-7 h-7 transition-transform duration-100 -mt-4"-->
-<!--                :class="{-->
-<!--          'animate-combo-active z-10': progressX3 >= 100,-->
-<!--          'scale-115': isClicking && progressX3 > 0 && progressX3 < 100-->
-<!--        }"-->
-<!--            >-->
-<!--              <img :src="`/gamePlay/x3_combo_icons.webp?v=${APP_VERSION}`"-->
-<!--                   class="absolute inset-0 w-full h-full brightness-45 object-contain" alt="x3"/>-->
-<!--              <img-->
-<!--                  src="/gamePlay/x3_combo_icons.webp"-->
-<!--                  class="absolute inset-0 w-full h-full transition-all duration-75 ease-linear object-contain"-->
-<!--                  :class="{'brightness-125': progressX3 >= 100, 'brightness-100': progressX3 < 100 }"-->
-<!--                  :style="{ clipPath: `inset(${getClipInset(progressX3)})` }"-->
-<!--                  alt="x3"-->
-<!--              />-->
-<!--            </div>-->
-<!--            &lt;!&ndash; Иконка X2 &ndash;&gt;-->
-<!--            <div-->
-<!--                class="relative w-6 h-6 transition-transform duration-100 -mt-3"-->
-<!--                :class="{-->
-<!--          'animate-combo-active z-10': progressX2 >= 100,-->
-<!--          'scale-115': isClicking && progressX2 > 0 && progressX2 < 100-->
-<!--        }"-->
-<!--            >-->
-<!--              <img :src="`/gamePlay/x2_combo_icons.webp?v=${APP_VERSION}`"-->
-<!--                   class="absolute inset-0 w-full h-full brightness-45 object-contain" alt="x2"/>-->
-<!--              <img-->
-<!--                  src="/gamePlay/x2_combo_icons.webp"-->
-<!--                  class="absolute inset-0 w-full h-full transition-all duration-75 ease-linear object-contain"-->
-<!--                  :class="{ 'brightness-125': progressX2 >= 100, 'brightness-100': progressX2 < 100 }"-->
-<!--                  :style="{ clipPath: `inset(${getClipInset(progressX2)})` }"-->
-<!--                  alt="x2"-->
-<!--              />-->
-<!--            </div>-->
 
-
-          </div>
           <!-- Горизонтальный веер сердец -->
 
           <div class="grid grid-cols-2 gap-1 left-0.5">
