@@ -89,11 +89,11 @@ onBeforeUnmount(() => {
             :class="{ 'pr-5': isWeatherOverflowing }"
         >
           <div class="flex items-center justify-center gap-1">
-            <span v-if="activeLocationLabel" class="text-[8.5px] leading-none text-black text-center">
+            <span v-if="activeLocationLabel" class="text-[13px] leading-none text-black text-center">
               {{ activeLocationLabel }}
             </span>
             <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-black shrink-0"></div>
-            <span class="text-[8.5px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{ activeDateParts.weekdayDayMonth }}
             </span>
           </div>
@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
           <div class="h-[1px] w-full bg-black"></div>
 
           <div class="flex items-center justify-center gap-1">
-            <span class="text-[9.5px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{
                 Number.isFinite(Number(weatherData?.temperature))
                     ? Math.round(Number(weatherData.temperature)) + ' °C'
@@ -111,7 +111,7 @@ onBeforeUnmount(() => {
 
             <div class="h-2 w-[1px] bg-black shrink-0"></div>
 
-            <span class="text-[9px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{
                 Number.isFinite(Number(weatherData?.wind_speed))
                     ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph")
@@ -128,11 +128,11 @@ onBeforeUnmount(() => {
             class="flex flex-col items-center gap-1.5 shrink-0 pr-5"
         >
           <div class="flex items-center justify-center gap-1">
-            <span v-if="activeLocationLabel" class="text-[8.5px] leading-none text-black text-center">
+            <span v-if="activeLocationLabel" class="text-[13px] leading-none text-black text-center">
               {{ activeLocationLabel }}
             </span>
             <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-black shrink-0"></div>
-            <span class="text-[8.5px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{ activeDateParts.weekdayDayMonth }}
             </span>
           </div>
@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
           <div class="h-[1px] w-full bg-black"></div>
 
           <div class="flex items-center justify-center gap-1">
-            <span class="text-[9.5px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{
                 Number.isFinite(Number(weatherData?.temperature))
                     ? Math.round(Number(weatherData.temperature)) + ' °C'
@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
 
             <div class="h-2 w-[1px] bg-black shrink-0"></div>
 
-            <span class="text-[9px] leading-none text-black text-center">
+            <span class="text-[13px] leading-none text-black text-center">
               {{
                 Number.isFinite(Number(weatherData?.wind_speed))
                     ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph")
