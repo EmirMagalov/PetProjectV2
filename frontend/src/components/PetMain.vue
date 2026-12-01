@@ -663,6 +663,7 @@ const seasonBgSrc = computed(() => {
                     :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                 />
                 <Rain
+                    v-show="location==='home' || location === 'food' || location==='bedroom'"
                     class="sleep-fade-filter"
                     :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                 />
