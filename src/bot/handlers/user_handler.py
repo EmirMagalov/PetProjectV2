@@ -159,10 +159,7 @@ async def location_message_handler(message: types.Message):
         MESSAGES[lang]["geo_saved"],
         reply_markup=types.ReplyKeyboardRemove(),
     )
-    await message.answer(
-        MESSAGES[lang]["open_game"],
-        reply_markup=open_game_kb,
-    )
+
 
 
 @user_router.message(Command("start"))
