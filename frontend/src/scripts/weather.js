@@ -142,10 +142,23 @@ export function getWeatherFlags(data) {
             isNoSnow: true,
             isFrost: false,
             isSnowCover: false,
+            windLevel: 0,
+            isWindy: false,
+            isStrongWind: false,
+
         };
     }
 
     const code = Number(data.weather_code);
+    const rawWind = Number(data.wind_speed);
+    const hasWindSpeed = Number.isFinite(rawWind) && rawWind >= 0;
+    const windLevel = hasWindSpeed ? rawWind : 0;
+    const isWindy = hasWindSpeed && windLevel > 5;
+    const isStrongWind = hasWindSpeed && windLevel >= 30;
+    const rawWindDir = Number(data.wind_direction);
+    const windDirection = Number.isFinite(rawWindDir) ? ((rawWindDir % 360) + 360) % 360 : null;
+// Куда дует поток на экране (если 0° = ветер с севера -> дует на юг / вниз):
+    const windFlowAngle = windDirection !== null ? (windDirection + 180) % 360 : null;
     const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
     const isSnow = (code >= 71 && code <= 77) || code === 85 || code === 86;
     const isThunder = code >= 95;
@@ -167,6 +180,8 @@ export function getWeatherFlags(data) {
     if (isThunder) tags.push("thunder");
     if (isFrost) tags.push("frost");
     if (isSnowCover) tags.push("snow_cover");
+    if (isWindy) tags.push("wind");
+    if (isStrongWind) tags.push("strong_wind");
 
     return {
         tags,
@@ -181,6 +196,11 @@ export function getWeatherFlags(data) {
         isNoSnow,
         isFrost,
         isSnowCover,
+        windLevel,
+        isWindy,
+        isStrongWind,
+        windDirection,
+        windFlowAngle
     };
 }
 
@@ -456,7 +476,7 @@ async function requestOpenMeteo(lat, lon) {
     ) {
         throw new Error("Invalid coordinates");
     }
-
+    // 57.38029063869731, 51.75291752670077
     const gridLat = roundCoord(lat);
     const gridLon = roundCoord(lon);
 
@@ -464,7 +484,7 @@ async function requestOpenMeteo(lat, lon) {
         params: {
             latitude: gridLat,
             longitude: gridLon,
-            current: "temperature_2m,weather_code,is_day,wind_speed_10m,snow_depth",
+            current: "temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
             timezone: "auto",
         },
         timeout: 8000,
@@ -479,7 +499,9 @@ async function requestOpenMeteo(lat, lon) {
         weather_code: current.weather_code ?? null,
         is_day: current.is_day ?? null,
         wind_speed: current.wind_speed_10m ?? null,
+        wind_direction: current.wind_direction_10m ?? null,
         snow_depth: current.snow_depth ?? 0,
+
         updated_at: nowSec,
         cached: false,
     };

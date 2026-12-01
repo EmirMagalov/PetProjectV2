@@ -1,10 +1,68 @@
 <script setup>
-import { computed } from 'vue';
-import {isBadMood, gameData} from "@/scripts/useGameStore.js";
-import {weatherData, weatherFlags} from "@/scripts/weather.js";
+import { computed, ref, watch, onUnmounted } from 'vue';
+import { isBadMood, gameData } from "@/scripts/useGameStore.js";
+import { weatherData, weatherFlags } from "@/scripts/weather.js";
 
-// Проверяем, зима ли сейчас
+// Подставь свои пути или статические import'ы для картинок листьев
+const autumnLeafImages = [
+  'location/leaves_autumn.webp',
+  'location/leaves_autumn.webp',
+  'location/leaves_autumn.webp',
+];
+
+const warmSeasonLeafImages = [
+  'location/leaves_green.webp',
+  'location/leaves_green.webp',
+  'location/leaves_green.webp',
+];
+
+// Проверяем текущий сезон
 const isWinter = computed(() => gameData.season === 'winter');
+
+const activeLeafImages = computed(() => {
+  if (gameData.season === 'autumn') {
+    return autumnLeafImages;
+  }
+  if (
+      gameData.season === 'spring' ||
+      gameData.season === 'summer' ||
+      (gameData.season === 'winter' && !weatherFlags.value.isSnowCover)
+  ) {
+    return warmSeasonLeafImages;
+  }
+  return [];
+});
+
+const hasLeaves = computed(() => activeLeafImages.value.length > 0);
+
+const getLeafSrc = (index) => {
+  const list = activeLeafImages.value;
+  if (!list.length) return '';
+  return list[index % list.length];
+};
+
+// Горизонтальное направление ветра:
+// --wind-angle: 0deg (вправо) или 180deg (влево) для порывов
+// --leaf-dir: 1 (вправо) или -1 (влево) для листьев с сохранением падения вниз
+const lateralWindStyle = computed(() => {
+  const flowAngle = Number(weatherFlags.value.windFlowAngle);
+  if (!Number.isFinite(flowAngle)) {
+    return { '--wind-angle': '180deg', '--leaf-dir': -1 };
+  }
+
+  const normalized = ((flowAngle % 360) + 360) % 360;
+  const horizontal = Math.sin((normalized * Math.PI) / 180);
+
+  if (Math.abs(horizontal) <= 0.25) {
+    return { '--wind-angle': '180deg', '--leaf-dir': -1 };
+  }
+
+  const moveRight = horizontal > 0;
+  return {
+    '--wind-angle': moveRight ? '0deg' : '180deg',
+    '--leaf-dir': moveRight ? 1 : -1,
+  };
+});
 
 // Предрассчитываем капли дождя
 const raindrops = Array.from({ length: 25 }, () => ({
@@ -22,11 +80,138 @@ const snowflakes = Array.from({ length: 30 }, () => ({
   animationDelay: `${Math.random() * 5}s`,
   opacity: 0.6 + Math.random() * 0.4
 }));
+
+// 💨 Предрассчитываем порывы ветра
+const windGusts = Array.from({ length: 10 }, (_, idx) => ({
+  top: `${12 + idx * 8 + (Math.random() * 4 - 2)}%`,
+  width: `${48 + Math.random() * 56}px`,
+  animationDuration: `${1.1 + Math.random() * 1.1}s`,
+  animationDelay: `${Math.random() * 2.5}s`,
+  opacity: 0.25 + Math.random() * 0.35
+}));
+
+// 🍃 Параметры листьев для поочерёдного запуска с паузой
+const leaves = Array.from({ length: 8 }, (_, idx) => ({
+  id: idx,
+  top: `${12 + ((idx * 10) % 76) + (Math.random() * 4 - 2)}%`,
+  size: `${5 + Math.random() * 10}px`,
+  durationMs: Math.round((1 + Math.random() * 2.2) * 1000),
+  opacity: 0.7 + Math.random() * 0.3
+}));
+
+const LEAF_PAUSE_MS = 1500; // Пауза между листьями (в мс), когда ничего не летит
+const activeLeaf = ref(null);
+let leafIndex = 0;
+let flightTimer = null;
+let pauseTimer = null;
+
+const clearLeafTimers = () => {
+  if (flightTimer) {
+    clearTimeout(flightTimer);
+    flightTimer = null;
+  }
+  if (pauseTimer) {
+    clearTimeout(pauseTimer);
+    pauseTimer = null;
+  }
+};
+
+const runNextLeaf = () => {
+  clearLeafTimers();
+  if (!hasLeaves.value) {
+    activeLeaf.value = null;
+    return;
+  }
+
+  const base = leaves[leafIndex % leaves.length];
+  leafIndex = (leafIndex + 1) % leaves.length;
+
+  const actualDurationMs = weatherFlags.value.isStrongWind
+      ? Math.round(base.durationMs * 0.6)
+      : base.durationMs;
+
+  activeLeaf.value = {
+    ...base,
+    uid: `${base.id}-${Date.now()}-${leafIndex}`,
+    durationSec: `${(actualDurationMs / 1000).toFixed(2)}s`
+  };
+
+  flightTimer = setTimeout(() => {
+    activeLeaf.value = null;
+
+    pauseTimer = setTimeout(() => {
+      runNextLeaf();
+    }, LEAF_PAUSE_MS);
+  }, actualDurationMs);
+};
+
+watch(
+    hasLeaves,
+    (enabled) => {
+      if (enabled) {
+        runNextLeaf();
+      } else {
+        clearLeafTimers();
+        activeLeaf.value = null;
+      }
+    },
+    { immediate: true }
+);
+
+onUnmounted(() => {
+  clearLeafTimers();
+});
 </script>
 
 <template>
   <Transition name="weather-fade">
-    <div  class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+    <div class="absolute inset-0 pointer-events-none z-0 overflow-hidden">
+      <!-- 💨 ПОРЫВЫ ВЕТРА -->
+      <div
+          v-if="weatherFlags.isWindy"
+          class="wind-gusts-container"
+          :class="{ 'wind-gusts-strong': weatherFlags.isStrongWind }"
+          :style="lateralWindStyle"
+      >
+        <div
+            v-for="(gust, index) in windGusts"
+            :key="'wind-' + index"
+            class="wind-gust"
+            :style="{
+            top: gust.top,
+            width: gust.width,
+            animationDuration: weatherFlags.isStrongWind
+              ? (parseFloat(gust.animationDuration) * 0.55).toFixed(2) + 's'
+              : gust.animationDuration,
+            animationDelay: gust.animationDelay,
+            opacity: weatherFlags.isStrongWind ? Math.min(0.85, gust.opacity + 0.2) : gust.opacity
+          }"
+        ></div>
+      </div>
+
+      <!-- 🍃 ЛИСТЬЯ ПО СЕЗОНУ (ПО ОЧЕРЕДИ С ПАУЗОЙ) -->
+      <div
+          v-if="hasLeaves"
+          class="leaves-container"
+          :style="lateralWindStyle"
+      >
+        <img
+            v-if="activeLeaf"
+            :key="activeLeaf.uid"
+            :src="getLeafSrc(activeLeaf.id)"
+            alt=""
+            aria-hidden="true"
+            class="leaf-img"
+            :style="{
+            top: activeLeaf.top,
+            width: activeLeaf.size,
+            height: activeLeaf.size,
+            animationDuration: activeLeaf.durationSec,
+            opacity: activeLeaf.opacity
+          }"
+        />
+      </div>
+
       <!-- 🌫️ ТУМАН (мягкие статичные облачка, чуть плотнее) -->
       <div v-if="weatherFlags.isFog" class="fog-clouds-container">
         <div class="fog-puff fog-puff-1"></div>
@@ -50,8 +235,9 @@ const snowflakes = Array.from({ length: 30 }, () => ({
         <div class="fog-puff fog-puff-19"></div>
         <div class="fog-puff fog-puff-20"></div>
       </div>
+
       <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
-      <div v-if="weatherFlags.isRain ">
+      <div v-if="weatherFlags.isRain && !isWinter">
         <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
         <div class="weather-container">
           <div
@@ -70,21 +256,117 @@ const snowflakes = Array.from({ length: 30 }, () => ({
             :key="'snow-' + index"
             class="snowflake"
             :style="{
-              left: flake.left,
-              width: flake.size,
-              height: flake.size,
-              animationDuration: flake.animationDuration,
-              animationDelay: flake.animationDelay,
-              opacity: flake.opacity
-            }"
+            left: flake.left,
+            width: flake.size,
+            height: flake.size,
+            animationDuration: flake.animationDuration,
+            animationDelay: flake.animationDelay,
+            opacity: flake.opacity
+          }"
         ></div>
       </div>
-
     </div>
   </Transition>
 </template>
 
 <style scoped>
+/* 💨 Порывы ветра */
+.wind-gusts-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+  transform: rotate(var(--wind-angle, 180deg));
+  transform-origin: center center;
+}
+
+.wind-gust {
+  position: absolute;
+  left: -140px;
+  height: 1.5px;
+  border-radius: 9999px;
+  background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(235, 248, 255, 0.7) 55%,
+      rgba(255, 255, 255, 0.9) 100%
+  );
+  filter: blur(0.4px);
+  animation: gustSweep linear infinite;
+  will-change: transform, opacity;
+}
+
+.wind-gusts-strong .wind-gust {
+  height: 2px;
+  background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(224, 247, 250, 0.8) 50%,
+      rgba(255, 255, 255, 0.95) 100%
+  );
+}
+
+@keyframes gustSweep {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(190px, 0, 0) scaleX(1.15);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(380px, 0, 0) scaleX(0.8);
+    opacity: 0;
+  }
+}
+
+/* 🍃 Листья (картинки) */
+.leaves-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.leaf-img {
+  position: absolute;
+  left: calc(50% - var(--leaf-dir, -1) * 210px);
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+  animation: leafDrift linear forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes leafDrift {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(-15deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(calc(var(--leaf-dir, -1) * 190px), 28px, 0) rotate(135deg);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(calc(var(--leaf-dir, -1) * 380px), 56px, 0) rotate(275deg);
+    opacity: 0;
+  }
+}
 
 /* 🌫️ Статичный туман облачками */
 .fog-clouds-container {

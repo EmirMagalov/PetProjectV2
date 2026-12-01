@@ -48,6 +48,8 @@ import {
   weatherData,
   weatherFlags
 } from "@/scripts/weather.js";
+import WindyLeaves from "@/components/Decorations/WindyLeaves.vue";
+import WetherData from "@/components/WetherData.vue";
 
 let blinkInterval = null
 let lookInterval = null
@@ -482,33 +484,7 @@ const seasonBgSrc = computed(() => {
   return `/location/${season}.webp?v=${APP_VERSION}`;
 });
 
-const activeDateParts = computed(() => {
-  const lang = gameData.language || i18n.global.locale.value || "en";
-  return getDayAndMonth(new Date(), lang);
-});
-const activeLocationLabel = computed(() => {
-  const _locale = i18n.global.locale.value;
-  const _storeLang = gameData.language;
-  const data = weatherData.value;
-  if (!data) return "";
 
-  const rawLang = _storeLang || _locale || "en";
-  const lang = rawLang.startsWith("ru") ? "ru" : "en";
-
-  if (data.placesByLang?.[lang]) {
-    return data.placesByLang[lang];
-  }
-
-  if (data.region) {
-    try {
-      const placeMap = JSON.parse(localStorage.getItem("pet_weather_place_v1") || "{}");
-      const key = `${data.region.lat},${data.region.lon}:${lang}`;
-      if (placeMap[key]) return placeMap[key];
-    } catch {}
-  }
-
-  return data.locationLabel || data.placeName || "";
-});
 </script>
 
 <template>
@@ -672,6 +648,7 @@ const activeLocationLabel = computed(() => {
                        class="absolute top-0 z-0 w-[320px] h-[270px]">
                 </div>
                 <Nameplate class="pointer-events-auto"/>
+                <WindyLeaves :location="location" /> <!-- <-- ДОБАВИТЬ СЮДА -->
                 <Rain/>
               </div>
 
@@ -685,38 +662,10 @@ const activeLocationLabel = computed(() => {
               </div>
               <div
                   v-if="location === 'home' || location === 'food'"
-                  class="absolute right-5 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  class="absolute right-10 top-25 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
                   :class="gameData.sleep ? 'opacity-65 brightness-75' : 'opacity-100'"
               >
-                <div
-                    v-if="weatherData"
-                    class="flex border-7 border-white  flex-col gap-1.5 px-1.5 py-1 rounded-[3px] bg-emerald-500/35 text-emerald-950  shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
-                >
-                  <div class="flex gap-1">
-                    <span v-if="activeLocationLabel" class="text-[8.5px] text-black truncate max-w-[90px]">
-                   {{ activeLocationLabel}}
-                  </span>
-                    <div class="h-2 w-[1px] bg-black"></div>
-                    <span class="text-[8.5px] text-black truncate max-w-[90px]">{{ activeDateParts.weekdayDayMonth }}</span>
-                  </div>
-                  <div class="h-[1px] w-full bg-black"></div>
-                  <div class="flex gap-1">
-                    <span class="text-[9.5px] text-black">
-                  {{
-                        Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + ' °C' : ''
-                      }}
-                </span>
-
-                    <div class="h-2 w-[1px] bg-black"></div>
-
-                    <span class="text-[9px] text-black">
-                  {{
-                        Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") : ''
-                      }}
-                </span>
-                  </div>
-
-                </div>
+              <WetherData/>
               </div>
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
