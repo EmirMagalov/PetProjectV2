@@ -71,7 +71,7 @@ const breezeLayers = [
 
 const visibleLayers = computed(() => {
   if (weatherFlags.value.isSnowCover) {
-    return breezeLayers.filter((layer) => layer.id === 1 || layer.id === 22);
+    return [];
   }
   return breezeLayers;
 });
