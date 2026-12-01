@@ -4,6 +4,7 @@ import {gameData, isTutorialCompleted, tutorialStep} from "@/scripts/useGameStor
 import { isEditing, finishEditing } from "@/scripts/actions.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {location} from "@/scripts/useGameStore.js";
+import {weatherFlags} from "@/scripts/weather.js";
 const inputRef = ref(null)
 let openedAt = 0
 function startEditing() {
@@ -45,7 +46,7 @@ function handleBlur() {
   >
     <div class="absolute left-6 top-19 pointer-events-auto">
       <div class="relative w-15">
-        <img :src="`/gamePlay/nameplate_icons.webp?v=${APP_VERSION}`" alt="" class="h-auto">
+        <img :src="weatherFlags.isSnowCover?`/gamePlay/nameplate_winter_icons.webp?v=${APP_VERSION}`:`/gamePlay/nameplate_icons.webp?v=${APP_VERSION}`" alt="" class="h-auto">
 
         <!-- Отображение имени -->
         <div v-show="gameData.level>1">

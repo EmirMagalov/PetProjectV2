@@ -14,7 +14,7 @@ import TutorialOverlay from "@/components/TutorialOverlay.vue";
 import i18n from "@/scripts/locales/i18n.js";
 
 import {
-  isBadMood, gameData, blink, statusShower, statusFoam,
+  gameData, blink, statusShower, statusFoam,
   location, tutorialStep, activeStatus, colorFoam, isTutorialCompleted,
   showStatus, scale, isShopOpen
 } from "@/scripts/useGameStore.js";
@@ -42,7 +42,7 @@ import MoodModal from "@/components/moodModal.vue";
 import {
   fetchWeather,
   geoPermissionState,
-  geoSkipped, hasSavedCoords,
+  geoSkipped, getDayAndMonth, hasSavedCoords,
   resetGeoSkip,
   skipGeo, syncCoordsFromBackend,
   weatherData,
@@ -321,7 +321,8 @@ onMounted(async () => {
     }
     try {
       tg.expand()
-    } catch (e) {}
+    } catch (e) {
+    }
   }
 
   updateScale()
@@ -332,13 +333,14 @@ onMounted(async () => {
 
   const urlParams = new URLSearchParams(window.location.search)
   const urlLang = urlParams.get('lang')
-  if (urlLang && (urlLang === 'ru' || urlLang === 'en')) {
-    i18n.global.locale.value = urlLang
-    localStorage.setItem('user_language', urlLang)
-  } else {
-    const savedLang = localStorage.getItem('user_language') || 'en'
-    i18n.global.locale.value = savedLang
-  }
+  const resolvedLang =
+      urlLang === 'ru' || urlLang === 'en'
+          ? urlLang
+          : localStorage.getItem('user_language') || 'en'
+
+  i18n.global.locale.value = resolvedLang
+  gameData.language = resolvedLang
+  localStorage.setItem('user_language', resolvedLang)
 
   document.addEventListener('visibilitychange', handleVisibilityChange)
   location.value = gameData.sleep ? 'bedroom' : 'home'
@@ -463,7 +465,50 @@ function handleBallTracking(ballX, ballY, isMoving) {
   pupilOffset.value = {x: nx, y: ny};
 }
 
+const seasonBgSrc = computed(() => {
+  const season = gameData.season || "summer";
 
+  if (season === "winter") {
+
+    if (weatherFlags.value.isSnowCover) {
+      return `/location/winter.webp?v=${APP_VERSION}`;
+    }
+    if (weatherFlags.value.isFrost) {
+      return `/location/winter_frost.webp?v=${APP_VERSION}`;
+    }
+    return `/location/winter_no_snow.webp?v=${APP_VERSION}`;
+  }
+
+  return `/location/${season}.webp?v=${APP_VERSION}`;
+});
+
+const activeDateParts = computed(() => {
+  const lang = gameData.language || i18n.global.locale.value || "en";
+  return getDayAndMonth(new Date(), lang);
+});
+const activeLocationLabel = computed(() => {
+  const _locale = i18n.global.locale.value;
+  const _storeLang = gameData.language;
+  const data = weatherData.value;
+  if (!data) return "";
+
+  const rawLang = _storeLang || _locale || "en";
+  const lang = rawLang.startsWith("ru") ? "ru" : "en";
+
+  if (data.placesByLang?.[lang]) {
+    return data.placesByLang[lang];
+  }
+
+  if (data.region) {
+    try {
+      const placeMap = JSON.parse(localStorage.getItem("pet_weather_place_v1") || "{}");
+      const key = `${data.region.lat},${data.region.lon}:${lang}`;
+      if (placeMap[key]) return placeMap[key];
+    } catch {}
+  }
+
+  return data.locationLabel || data.placeName || "";
+});
 </script>
 
 <template>
@@ -598,7 +643,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
                   />
 
-                  <img :src="`/location/${gameData.season}.webp?v=${APP_VERSION}`" id="season-bg"
+                  <img :src="seasonBgSrc" id="season-bg"
                        alt="Season background"
                        class="absolute top-0 z-0 w-[320px] h-[270px]">
                 </div>
@@ -622,7 +667,7 @@ function handleBallTracking(ballX, ballY, isMoving) {
 
                   />
 
-                  <img :src="`/location/${gameData.season}.webp?v=${APP_VERSION}`" id="season-bg"
+                  <img :src="seasonBgSrc" id="season-bg"
                        alt="Season background"
                        class="absolute top-0 z-0 w-[320px] h-[270px]">
                 </div>
@@ -640,21 +685,37 @@ function handleBallTracking(ballX, ballY, isMoving) {
               </div>
               <div
                   v-if="location === 'home' || location === 'food'"
-                  class="absolute right-13 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  class="absolute right-5 top-26 leading-none font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
                   :class="gameData.sleep ? 'opacity-65 brightness-75' : 'opacity-100'"
               >
                 <div
                     v-if="weatherData"
                     class="flex border-7 border-white  flex-col gap-1.5 px-1.5 py-1 rounded-[3px] bg-emerald-500/35 text-emerald-950  shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
                 >
-    <span class="text-[9.5px] text-black">
-      {{ Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + ' °C' : '' }}
-    </span>
-                  <span class="text-[9px] text-black">
-      {{
-                      Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("kph") : ''
-                    }}
-    </span>
+                  <div class="flex gap-1">
+                    <span v-if="activeLocationLabel" class="text-[8.5px] text-black truncate max-w-[90px]">
+                   {{ activeLocationLabel}}
+                  </span>
+                    <div class="h-2 w-[1px] bg-black"></div>
+                    <span class="text-[8.5px] text-black truncate max-w-[90px]">{{ activeDateParts.weekdayDayMonth }}</span>
+                  </div>
+                  <div class="h-[1px] w-full bg-black"></div>
+                  <div class="flex gap-1">
+                    <span class="text-[9.5px] text-black">
+                  {{
+                        Number.isFinite(Number(weatherData?.temperature)) ? Math.round(Number(weatherData.temperature)) + ' °C' : ''
+                      }}
+                </span>
+
+                    <div class="h-2 w-[1px] bg-black"></div>
+
+                    <span class="text-[9px] text-black">
+                  {{
+                        Number.isFinite(Number(weatherData?.wind_speed)) ? Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") : ''
+                      }}
+                </span>
+                  </div>
+
                 </div>
               </div>
 

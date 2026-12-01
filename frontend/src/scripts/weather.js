@@ -1,6 +1,8 @@
 import { ref, computed } from "vue";
 import axios from "axios";
 import { API_URL, tgId } from "@/scripts/api.js";
+import { gameData } from "@/scripts/useGameStore.js";
+import i18n from "@/scripts/locales/i18n.js";
 
 const WEATHER_TTL_MS = 10 * 60 * 1000; // 10 минут для погоды
 const COORDS_TTL_MS = 12 * 60 * 60 * 1000; // 12 часов для локального кэша координат
@@ -8,6 +10,7 @@ const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 
 const WEATHER_STORAGE_KEY = "pet_weather_cache_v1";
 const COORDS_STORAGE_KEY = "pet_geo_coords_cache_v1";
+const PLACE_STORAGE_KEY = "pet_weather_place_v1";
 
 export const weatherData = ref(null);
 export const weatherLoading = ref(false);
@@ -19,6 +22,38 @@ let memoryWeatherCache = null;
 let memoryCoordsCache = null;
 let inflightPromise = null;
 let permissionStatusRef = null;
+
+function normalizeLangCode(raw) {
+    if (!raw || typeof raw !== "string") return null;
+    if (raw === "ru" || raw.startsWith("ru")) return "ru";
+    if (raw === "en" || raw.startsWith("en")) return "en";
+    return null;
+}
+
+function getActiveLang() {
+    try {
+        const i18nLang = normalizeLangCode(i18n?.global?.locale?.value);
+        if (i18nLang) return i18nLang;
+    } catch {
+        // игнорируем при раннем импорте
+    }
+
+    try {
+        if (typeof gameData !== "undefined" && gameData?.language) {
+            const storeLang = normalizeLangCode(gameData.language);
+            if (storeLang) return storeLang;
+        }
+    } catch {
+        // игнорируем TDZ при раннем импорте
+    }
+
+    try {
+        const saved = localStorage.getItem("user_language");
+        return normalizeLangCode(saved) || "en";
+    } catch {
+        return "en";
+    }
+}
 
 function getTgId() {
     const rawId =
@@ -71,6 +106,27 @@ export function mapWeatherCode(code) {
     return "clear";
 }
 
+export function getSnowLevel(data) {
+    if (!data) return "none";
+
+    const depth = Number(data.snow_depth);
+    const hasDepth = Number.isFinite(depth) && depth > 0;
+    const code = Number(data.weather_code);
+    const isSnowing = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const temp = Number(data.temperature);
+    const isFreezing = Number.isFinite(temp) && temp <= 0;
+
+    if (hasDepth && depth >= 0.03) {
+        return "snow";
+    }
+
+    if ((hasDepth && depth >= 0.005) || (isSnowing && isFreezing)) {
+        return "frost";
+    }
+
+    return "none";
+}
+
 export function getWeatherFlags(data) {
     if (!data) {
         return {
@@ -82,6 +138,10 @@ export function getWeatherFlags(data) {
             isSnow: false,
             isThunder: false,
             isNight: false,
+            snowLevel: "none",
+            isNoSnow: true,
+            isFrost: false,
+            isSnowCover: false,
         };
     }
 
@@ -93,6 +153,11 @@ export function getWeatherFlags(data) {
     const isCloudy = code === 2 || code === 3 || isRain || isSnow || isThunder;
     const isClear = !isCloudy && !isFog;
 
+    const snowLevel = getSnowLevel(data);
+    const isNoSnow = snowLevel === "none";
+    const isFrost = snowLevel === "frost";
+    const isSnowCover = snowLevel === "snow";
+
     const tags = [];
     if (isClear) tags.push("clear");
     if (isCloudy) tags.push("cloudy");
@@ -100,6 +165,8 @@ export function getWeatherFlags(data) {
     if (isRain) tags.push("rain");
     if (isSnow) tags.push("snow");
     if (isThunder) tags.push("thunder");
+    if (isFrost) tags.push("frost");
+    if (isSnowCover) tags.push("snow_cover");
 
     return {
         tags,
@@ -110,6 +177,10 @@ export function getWeatherFlags(data) {
         isSnow,
         isThunder,
         isNight: data.is_day === 0,
+        snowLevel,
+        isNoSnow,
+        isFrost,
+        isSnowCover,
     };
 }
 
@@ -257,12 +328,119 @@ export async function syncCoordsFromBackend() {
     return false;
 }
 
-function normalizeWeather(data) {
+function readPlaceMap() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(PLACE_STORAGE_KEY) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
+}
+
+async function resolvePlaceName(lat, lon, lang = getActiveLang()) {
+    const fallback = `${lat}, ${lon}`;
+    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) {
+        return "";
+    }
+
+    const localeLang = normalizeLangCode(lang) || "en";
+    const key = `${lat},${lon}:${localeLang}`;
+    const placeMap = readPlaceMap();
+
+    if (placeMap[key]) {
+        return placeMap[key];
+    }
+
+    try {
+        const { data } = await axios.get(
+            "https://api.bigdatacloud.net/data/reverse-geocode-client",
+            {
+                params: {
+                    latitude: lat,
+                    longitude: lon,
+                    localityLanguage: localeLang,
+                },
+                timeout: 5000,
+            }
+        );
+
+        const city = data?.city || data?.locality || data?.principalSubdivision || "";
+        const name = [city].filter(Boolean).join(", ") || fallback;
+
+        placeMap[key] = name;
+        try {
+            localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(placeMap));
+        } catch {}
+
+        return name;
+    } catch {
+        return fallback;
+    }
+}
+
+function normalizeWeather(data, lang = getActiveLang()) {
+    const activeLang = normalizeLangCode(lang) || "en";
+    const flags = getWeatherFlags(data);
+    const dateInfo = getDayAndMonth(new Date(), activeLang);
+    const lat = data?.region?.lat;
+    const lon = data?.region?.lon;
+    const coordsLabel =
+        Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))
+            ? `${lat}, ${lon}`
+            : "";
+
+    const placeMap = readPlaceMap();
+    const cachedForLang =
+        Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))
+            ? placeMap[`${lat},${lon}:${activeLang}`]
+            : "";
+
+    const locationLabel =
+        cachedForLang ||
+        data?.placesByLang?.[activeLang] ||
+        (!data?.placesByLang ? (data?.locationLabel || data?.placeName) : "") ||
+        coordsLabel;
+
     return {
         ...data,
+        ...dateInfo,
+        placesByLang: {
+            ...(data?.placesByLang || {}),
+            ...(locationLabel ? { [activeLang]: locationLabel } : {}),
+        },
+        region: data?.region ? { ...data.region, name: locationLabel } : null,
+        placeName: locationLabel,
+        locationLabel,
+        snow_depth: Number(data?.snow_depth) || 0,
+        snowLevel: flags.snowLevel,
         condition: mapWeatherCode(data?.weather_code),
-        flags: getWeatherFlags(data),
+        flags,
     };
+}
+
+export async function refreshWeatherLang(rawLang) {
+    const lang = normalizeLangCode(rawLang) || getActiveLang();
+    if (!weatherData.value?.region) return;
+
+    const instant = normalizeWeather(weatherData.value, lang);
+    weatherData.value = instant;
+    writeCachedWeather(instant);
+
+    const { lat, lon } = weatherData.value.region;
+    const key = `${lat},${lon}:${lang}`;
+    if (!readPlaceMap()[key]) {
+        const resolved = await resolvePlaceName(lat, lon, lang);
+        const updated = normalizeWeather(
+            {
+                ...weatherData.value,
+                locationLabel: resolved,
+                placeName: resolved,
+            },
+            lang
+        );
+        weatherData.value = updated;
+        writeCachedWeather(updated);
+    }
 }
 
 async function requestOpenMeteo(lat, lon) {
@@ -286,7 +464,7 @@ async function requestOpenMeteo(lat, lon) {
         params: {
             latitude: gridLat,
             longitude: gridLon,
-            current: "temperature_2m,weather_code,is_day,wind_speed_10m",
+            current: "temperature_2m,weather_code,is_day,wind_speed_10m,snow_depth",
             timezone: "auto",
         },
         timeout: 8000,
@@ -301,6 +479,7 @@ async function requestOpenMeteo(lat, lon) {
         weather_code: current.weather_code ?? null,
         is_day: current.is_day ?? null,
         wind_speed: current.wind_speed_10m ?? null,
+        snow_depth: current.snow_depth ?? 0,
         updated_at: nowSec,
         cached: false,
     };
@@ -362,7 +541,6 @@ async function getBrowserCoords() {
 
     const { coords } = await requestPositionOnce();
     if (coords) {
-        // Сохраняем в кэш и на бэкенд только свежие координаты из браузера
         writeCachedCoords(coords);
         await saveCoordsToServer(coords);
         await syncGeoPermission();
@@ -377,10 +555,8 @@ async function runWeatherFetch({ forceGeo = false } = {}) {
     weatherError.value = "";
 
     try {
-        // Сначала берём любые уже сохранённые координаты (из БД или локального кэша)
         let coords = readCachedCoords({ allowExpired: true });
 
-        // Запрашиваем браузер только если координат нет вообще, либо при явном forceGeo
         if ((!coords || forceGeo) && !geoSkipped.value) {
             const freshCoords = await getBrowserCoords();
             if (freshCoords) {
@@ -395,8 +571,17 @@ async function runWeatherFetch({ forceGeo = false } = {}) {
             return weatherData.value;
         }
 
+        const lang = getActiveLang();
         const payload = await requestOpenMeteo(coords.lat, coords.lon);
-        const normalized = normalizeWeather(payload);
+        const locationLabel = await resolvePlaceName(payload.region.lat, payload.region.lon, lang);
+        const normalized = normalizeWeather(
+            {
+                ...payload,
+                placeName: locationLabel,
+                locationLabel,
+            },
+            lang
+        );
         weatherData.value = normalized;
         writeCachedWeather(normalized);
         return normalized;
@@ -425,15 +610,29 @@ function startBackgroundRefresh({ forceGeo = false } = {}) {
 export async function fetchWeather({ force = false, forceGeo = false } = {}) {
     await syncGeoPermission();
 
+    const lang = getActiveLang();
     const entry = readCachedWeather();
     const isFresh = entry ? Date.now() - entry.savedAt < WEATHER_TTL_MS : false;
 
     if (!force && !forceGeo && entry?.payload) {
         const cachedPayload = { ...entry.payload, cached: true };
-        weatherData.value = normalizeWeather(cachedPayload);
+        weatherData.value = normalizeWeather(cachedPayload, lang);
         weatherError.value = "";
 
         if (isFresh) {
+            if (
+                weatherData.value?.region &&
+                !readPlaceMap()[`${weatherData.value.region.lat},${weatherData.value.region.lon}:${lang}`]
+            ) {
+                resolvePlaceName(weatherData.value.region.lat, weatherData.value.region.lon, lang).then((name) => {
+                    if (weatherData.value && getActiveLang() === lang) {
+                        weatherData.value = normalizeWeather(
+                            { ...weatherData.value, locationLabel: name, placeName: name },
+                            lang
+                        );
+                    }
+                });
+            }
             return weatherData.value;
         }
 
@@ -457,3 +656,55 @@ export function getSeasonByMonth(month) {
     return "winter";
 }
 
+function resolveDateLocale(localeOrLang) {
+    const norm = normalizeLangCode(localeOrLang);
+    if (!norm) {
+        return getActiveLang() === "ru" ? "ru-RU" : "en-US";
+    }
+    return norm === "ru" ? "ru-RU" : "en-US";
+}
+
+export function getDayAndMonth(date = new Date(), locale = null) {
+    const resolvedLocale = resolveDateLocale(locale);
+    const isRu = resolvedLocale.startsWith("ru");
+
+    const day = date.getDate();
+    const month = date.getMonth() + 1;
+    const year = date.getFullYear();
+    const yearShort = String(year).slice(-2);
+
+    const dayPadded = String(day).padStart(2, "0");
+    const monthPadded = String(month).padStart(2, "0");
+
+    const weekdayShort = date
+        .toLocaleString(resolvedLocale, { weekday: "short" })
+        .replace(/\.$/, "");
+
+    const monthShort = date
+        .toLocaleString(resolvedLocale, { month: "short" })
+        .replace(/\.$/, "");
+
+    const monthLong = date.toLocaleString(resolvedLocale, { month: "long" });
+
+    const weekdayDayMonth = isRu
+        ? `${weekdayShort}, ${day} ${monthShort}.`
+        : `${weekdayShort}, ${monthShort} ${day}`;
+
+    return {
+        day,
+        month,
+        year,
+        yearShort,
+        dayPadded,
+        monthPadded,
+        weekdayShort,
+        monthShort,
+        monthLong,
+        weekdayDayMonth,
+        shortDate: `${dayPadded}.${monthPadded}`,
+        shortDateWithYear: `${dayPadded}.${monthPadded}.${yearShort}`,
+        fullNumericDate: `${dayPadded}.${monthPadded}.${year}`,
+        readableDate: `${day} ${monthShort}`,
+        fullReadableDate: `${day} ${monthShort} ${year}`,
+    };
+}

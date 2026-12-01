@@ -132,7 +132,7 @@ export const defaultGameData = {
     tutorialCompleted: false,
     referredBy:false,
     season:getSeasonByMonth(),
-    language: localStorage.getItem('pet_language') || 'en',
+    language: localStorage.getItem('user_language') || 'en',
     cart: {},
     isGameOver: false,
     daily_tasks: {

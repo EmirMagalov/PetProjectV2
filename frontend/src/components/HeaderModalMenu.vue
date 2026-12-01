@@ -7,7 +7,7 @@ import {ref} from "vue";
 import {gameData, showStatsModal} from "@/scripts/useGameStore.js";
 import {hasAvailableRewards} from "@/scripts/dealyTasks.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
-import {weatherData} from "@/scripts/weather.js";
+import {refreshWeatherLang, weatherData} from "@/scripts/weather.js";
 
 // 🎯 Делаем вкладку "Задания" первой по умолчанию
 const activeTab = ref('stats');
@@ -18,6 +18,7 @@ const changeLanguage = async (lang) => {
   localStorage.setItem('user_language', lang);
   if (gameData) {
     gameData.language = lang;
+    await refreshWeatherLang(lang);
   }
   try {
     // await syncToBackend()
