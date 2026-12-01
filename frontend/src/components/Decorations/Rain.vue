@@ -68,7 +68,7 @@ const raindrops = Array.from({ length: 25 }, () => ({
   left: `${Math.random() * 100}%`,
   animationDuration: `${0.5 + Math.random() * 0.4}s`,
   animationDelay: `${Math.random() * 2}s`,
-  opacity: 0.4 + Math.random() * 0.4
+  opacity: 0.8 + Math.random() * 0.2
 }));
 
 // ❄️ Предрассчитываем снежинки (они крупнее, падают медленнее и плавно качаются)
