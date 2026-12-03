@@ -1,7 +1,7 @@
 <script setup>
 import SaloonMenu from "@/components/Saloon/SaloonMenu.vue";
 
-import {onMounted, onUnmounted, ref, watch} from "vue";
+import {computed, onMounted, onUnmounted, ref, watch} from "vue";
 import {blink, gameData, isBadMood} from "@/scripts/useGameStore.js";
 import {
   dealerCards,
@@ -15,7 +15,8 @@ import PetHeaderMenu from "@/components/PetHeaderMenu.vue";
 import {activeCoins, activeExp} from "@/scripts/actions.js";
 import i18n from "@/scripts/locales/i18n.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
-
+import {weatherFlags} from "@/scripts/weather.js";
+const cachedWeatherPayload = ref(null);
 // =====================================================
 // СОСТОЯНИЕ ЗАГРУЗКИ (LOADER)
 // =====================================================
@@ -98,7 +99,23 @@ function animateFlyTo({ targetEl, isDealer = false }) {
     }
   }, 500);
 }
+function readWeatherPayloadFromStorage() {
+  try {
+    const raw = localStorage.getItem("pet_weather_cache_v1");
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed?.payload && typeof parsed.payload === "object" ? parsed.payload : null;
+  } catch {
+    return null;
+  }
+}
 
+const isNightFromCache = computed(() => {
+  const p = cachedWeatherPayload.value;
+  if (!p) return false;
+  if (typeof p.is_day === "number") return p.is_day === 0;
+  return Boolean(p.flags?.isNight);
+});
 onMounted(() => {
   if (window.Telegram?.WebApp) {
     const tg = window.Telegram.WebApp
@@ -107,7 +124,7 @@ onMounted(() => {
     }
     try { tg.expand() } catch (e) {}
   }
-
+  cachedWeatherPayload.value = readWeatherPayloadFromStorage();
   updateScale()
   window.addEventListener('resize', updateScale)
   window.addEventListener('orientationchange', () => {
@@ -137,7 +154,7 @@ onUnmounted(() => {
 
 <template>
   <div
-      :class="['bg-[#DBEAFE] min-h-dvh transition-colors duration-3000 relative flex flex-col', gameData.sleep ? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950':'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600']"
+      :class="['bg-[#DBEAFE] min-h-dvh transition-colors duration-3000 relative flex flex-col', isNightFromCache? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950':'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600']"
       style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);"
   >
 
@@ -190,7 +207,7 @@ onUnmounted(() => {
         >
           <!-- САЛУН -->
           <div class="relative flex justify-center items-center w-full" >
-            <div class="relative w-[300px] h-[270px] overflow-hidden rounded-3xl border-2 border-red-400/80 shadow-2xl" :class="gameData.sleep ? 'bg-[#0F175C]':'bg-[#98E5FE]'">
+            <div class="relative w-[300px] h-[270px] overflow-hidden rounded-3xl border-2 border-red-400/80 shadow-2xl" :class="isNightFromCache? 'bg-[#0F175C]':'bg-[#98E5FE]'">
               <!--        <img-->
               <!--            :src="`/location/saloon.webp?v=${APP_VERSION}`"-->
               <!--            class="absolute inset-0 w-full h-full object-cover z-10 pointer-events-none"-->
@@ -205,7 +222,7 @@ onUnmounted(() => {
                     alt="Fluffy Body"
                     class="absolute"
                 />
-                <img :src="`/saloonPhotos/location/casino.webp?v=${APP_VERSION}`" alt="location saloon" class="object-contain"/>
+                <img :src="`/location/casino.webp?v=${APP_VERSION}`" alt="location saloon" class="object-contain"/>
 
                 <div class="absolute inset-0 flex justify-center items-center pointer-events-none">
                   <div

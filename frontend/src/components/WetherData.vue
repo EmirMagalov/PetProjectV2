@@ -1,8 +1,8 @@
 <script setup>
-import { getDayAndMonth, weatherData } from "@/scripts/weather.js";
-import { APP_VERSION } from "@/scripts/imageVersion.js";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { gameData, scale, location } from "@/scripts/useGameStore.js";
+import {getDayAndMonth, weatherData} from "@/scripts/weather.js";
+import {APP_VERSION} from "@/scripts/imageVersion.js";
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
+import {gameData, scale, location} from "@/scripts/useGameStore.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const weatherViewportRef = ref(null);
@@ -34,7 +34,8 @@ const activeLocationLabel = computed(() => {
       const placeMap = JSON.parse(localStorage.getItem("pet_weather_place_v1") || "{}");
       const key = `${data.region.lat},${data.region.lon}:${lang}`;
       if (placeMap[key]) return placeMap[key];
-    } catch {}
+    } catch {
+    }
   }
 
   return data.locationLabel || data.placeName || "";
@@ -88,7 +89,7 @@ watch(
     () => {
       checkWeatherOverflow();
     },
-    { immediate: true }
+    {immediate: true}
 );
 
 onMounted(() => {
@@ -132,10 +133,7 @@ onBeforeUnmount(() => {
               <span v-if="activeLocationLabel" class="leading-none text-center">
                 {{ activeLocationLabel }}
               </span>
-              <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
-              <span class="leading-none text-center">
-                {{ activeDateParts.weekdayDayMonth }}
-              </span>
+
               <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
               <span class="leading-none text-center">
                 {{
@@ -150,17 +148,21 @@ onBeforeUnmount(() => {
                   {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
                 </span>
               </template>
-<!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
-<!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
-<!--                <span class="leading-none text-center">-->
-<!--                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}-->
-<!--                </span>-->
-<!--              </template>-->
+              <!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
+              <!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
+              <!--                <span class="leading-none text-center">-->
+              <!--                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}-->
+              <!--                </span>-->
+              <!--              </template>-->
               <template v-if="Number.isFinite(Number(weatherData?.humidity))">
                 <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
                 <span class="leading-none text-center">
                   {{ $t("geo.humidity") + ' ' + Math.round(Number(weatherData.humidity)) + "%" }}
                 </span>
+                <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                {{ activeDateParts.weekdayDayMonth }}
+              </span>
               </template>
             </div>
 
@@ -173,10 +175,7 @@ onBeforeUnmount(() => {
               <span v-if="activeLocationLabel" class="leading-none text-center">
                 {{ activeLocationLabel }}
               </span>
-              <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
-              <span class="leading-none text-center">
-                {{ activeDateParts.weekdayDayMonth }}
-              </span>
+
               <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
               <span class="leading-none text-center">
                 {{
@@ -191,17 +190,21 @@ onBeforeUnmount(() => {
                   {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
                 </span>
               </template>
-<!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
-<!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
-<!--                <span class="leading-none text-center">-->
-<!--                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}-->
-<!--                </span>-->
-<!--              </template>-->
+              <!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
+              <!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
+              <!--                <span class="leading-none text-center">-->
+              <!--                  {{ $t("geo.precip") + ' ' + Math.round(Number(weatherData.precipitation_probability)) + "%" }}-->
+              <!--                </span>-->
+              <!--              </template>-->
               <template v-if="Number.isFinite(Number(weatherData?.humidity))">
                 <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
                 <span class="leading-none text-center">
                   {{ $t("geo.humidity") + ' ' + Math.round(Number(weatherData.humidity)) + "%" }}
                 </span>
+                <div v-if="activeLocationLabel" class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
+                <span class="leading-none text-center">
+                {{ activeDateParts.weekdayDayMonth }}
+              </span>
               </template>
             </div>
           </div>

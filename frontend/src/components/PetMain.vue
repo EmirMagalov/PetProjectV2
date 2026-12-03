@@ -568,7 +568,13 @@ const seasonBgSrc = computed(() => {
     </div>
   </div>
   <div
-      :class="['bg-[#DBEAFE] min-h-dvh transition-colors duration-3000 relative flex flex-col', weatherFlags.isNight ? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950':'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600']"
+      :class="[
+    'bg-[#DBEAFE] min-h-dvh transition-colors relative flex flex-col',
+    isLoading ? 'duration-0' : 'duration-3000',
+    weatherFlags.isNight
+      ? 'bg-linear-to-r from-blue-900 via-blue-800 to-blue-950'
+      : 'bg-linear-65 from-yellow-300 via-yellow-600 to-orange-600',
+  ]"
       style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);"
   >
 
@@ -601,7 +607,7 @@ const seasonBgSrc = computed(() => {
 ]">
 
 
-              <SunAndMoon/>
+              <SunAndMoon :instant="isLoading"/>
               <Clouds/>
 
 
@@ -615,7 +621,7 @@ const seasonBgSrc = computed(() => {
                       class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
                       :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-                  <WetherData />
+                  <WetherData/>
                   <img
                       :src="seasonBgSrc"
                       id="season-bg"
@@ -642,7 +648,7 @@ const seasonBgSrc = computed(() => {
                       class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
                       :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-                  <WetherData />
+                  <WetherData/>
                   <img
                       :src="seasonBgSrc"
                       id="season-bg"
@@ -684,7 +690,6 @@ const seasonBgSrc = computed(() => {
               >
                 {{ currentTime }}
               </div>
-
 
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">

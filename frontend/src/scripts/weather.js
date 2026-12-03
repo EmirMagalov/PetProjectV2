@@ -387,9 +387,10 @@ async function resolvePlaceName(lat, lon, lang = getActiveLang()) {
         const city = data?.city || data?.locality || data?.principalSubdivision || "";
         const name = [city].filter(Boolean).join(", ") || fallback;
 
-        placeMap[key] = name;
+        // Храним только текущий город, перезаписывая старые записи
+        const nextPlaceMap = { [key]: name };
         try {
-            localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(placeMap));
+            localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(nextPlaceMap));
         } catch {}
 
         return name;

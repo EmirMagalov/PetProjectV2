@@ -17,6 +17,9 @@ const warmSeasonLeafImages = [
 ];
 
 // Проверяем текущий сезон
+const isStrongWind = computed(() => {
+  return Boolean(weatherFlags.value.isStrongWind) || Number(weatherFlags.value.windLevel) >= 30;
+});
 
 const activeLeafImages = computed(() => {
   if (gameData.season === 'autumn') {
@@ -125,7 +128,7 @@ const runNextLeaf = () => {
   const base = leaves[leafIndex % leaves.length];
   leafIndex = (leafIndex + 1) % leaves.length;
 
-  const actualDurationMs = weatherFlags.value.isStrongWind
+  const actualDurationMs = isStrongWind.value
       ? Math.round(base.durationMs * 0.6)
       : base.durationMs;
 
@@ -190,7 +193,7 @@ onUnmounted(() => {
 
       <!-- 🍃 ЛИСТЬЯ ПО СЕЗОНУ (ПО ОЧЕРЕДИ С ПАУЗОЙ) -->
       <div
-          v-if="hasLeaves"
+          v-if="hasLeaves && isStrongWind"
           class="leaves-container"
           :style="lateralWindStyle"
       >
@@ -284,7 +287,7 @@ onUnmounted(() => {
 .wind-gust {
   position: absolute;
   left: -140px;
-  height: 1.5px;
+  height: 1px;
   border-radius: 9999px;
   background: linear-gradient(
       90deg,
