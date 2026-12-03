@@ -9,6 +9,9 @@ const frames_0 = [
   `/tails/0-phase-tail-3.webp?v=${APP_VERSION}`,
   `/tails/0-phase-tail-4.webp?v=${APP_VERSION}`,
   `/tails/0-phase-tail-5.webp?v=${APP_VERSION}`,
+
+
+
 ]
 const frames_1 = [
   `/tails/1-phase-tail-1.webp?v=${APP_VERSION}`,

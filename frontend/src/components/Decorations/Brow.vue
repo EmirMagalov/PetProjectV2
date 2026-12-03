@@ -166,24 +166,24 @@ const browClasses = computed(() => {
 }
 
 .brows-container.badmood-right-up .brow-right {
-  transform: translate3d(0, -1px, 0);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 /* Приподнимается только правая бровь (только при badmood) */
 .brows-container.raise-right .brow-right {
-  transform: translate3d(0, -1px, 0);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 /* Приподнимаются обе брови */
 .brows-container.raise-both .brow-left,
 .brows-container.raise-both .brow-right {
-  transform: translate3d(0, -1px, 0);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 /* Подъём обеих бровей при нажатии или ведении пальцем */
 .brows-container.interact-both-up .brow-left,
 .brows-container.interact-both-up .brow-right {
-  transform: translate3d(0, -1px, 0);
+  transform: translate3d(0, -1.5px, 0);
 }
 
 
