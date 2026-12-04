@@ -117,7 +117,7 @@ function getEggsAsset() {
     <div class="absolute w-35 h-35 pointer-events-none">
       <!-- Худое тело -->
       <img
-          :src="`${characterPath}/skinny_body.webp?v=${APP_VERSION}`"
+          :src="`${characterPath}/main_body.webp?v=${APP_VERSION}`"
           alt="skinny body"
           class="absolute inset-0 w-full h-full object-contain body-fade"
           :class="bodyType === 'skinny' ? 'opacity-100' : 'opacity-0'"

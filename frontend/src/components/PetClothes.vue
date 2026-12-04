@@ -11,7 +11,7 @@ const clothes = computed(() => {
   const type = bodyType.value;
 
   if (type === "fat") return currentClothesItem.value.image_fat;
-  if (type === "skinny") return currentClothesItem.value.image_skinny;
+  // if (type === "skinny") return currentClothesItem.value.image_skinny;
 
   // По умолчанию возвращаем обычный вид
   return currentClothesItem.value.image_normal;

@@ -29,6 +29,7 @@ import {
 import { addExp } from "@/scripts/level.js";
 import { computed, onUnmounted, ref, watch } from "vue";
 import Brow from "@/components/Decorations/Brow.vue";
+import {currentClothesItem} from "@/scripts/basket.js";
 
 const isFlips = ref(false);
 const isEggShaking = ref(false);
@@ -131,7 +132,7 @@ function getEggsAsset() {
     <div ref="dropZoneRef" class="absolute w-45 h-45 pointer-events-none">
       <!-- Худое тело -->
       <img
-          :src="`${characterPath}/skinny_body.webp?v=${APP_VERSION}`"
+          :src="`${characterPath}/main_body.webp?v=${APP_VERSION}`"
           alt="skinny body"
           class="absolute inset-0 w-full h-full object-contain body-fade"
           :class="bodyType === 'skinny' ? 'opacity-100' : 'opacity-0'"
@@ -197,6 +198,19 @@ function getEggsAsset() {
         class="absolute w-45 pointer-events-none z-10"
         alt=""
     />
+    <img
+      v-show="bodyType === 'skinny'"
+      :src="`gamePlay/stomach.webp?v=${APP_VERSION}`"
+      :class="lifeStage === 'adult'?' top-38 w-4 ml-5':' top-40 w-2.5 ml-3'"
+      class="absolute bg-amber-200/90 rounded-full  pointer-events-none z-11 animate-pulse"
+      alt=""
+  />
+    <img
+        v-show="bodyType === 'skinny' && !currentClothesItem"
+        :src="`${characterPath}/ribs.webp?v=${APP_VERSION}`"
+        class="absolute pointer-events-none z-10 opacity-10"
+        alt=""
+    />
 
     <!-- Глаза и зрачки -->
     <div v-if="!blink && !gameData.sleep && !isVibrating" class="pointer-events-none">
@@ -253,7 +267,18 @@ function getEggsAsset() {
 </template>
 
 <style scoped>
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1) translateY(0);
+  }
+  50% {
+    transform: scale(1.15) translateY(0px);
+  }
+}
 
+.animate-pulse {
+  animation: pulse 1s ease-in-out infinite;
+}
 @keyframes floatCombo {
   0% {
     transform: translate(70px, -70px) scale(1) rotate(15deg);
