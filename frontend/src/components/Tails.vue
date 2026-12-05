@@ -19,6 +19,9 @@ const frames_1 = [
   `/tails/1-phase-tail-3.webp?v=${APP_VERSION}`,
   `/tails/1-phase-tail-4.webp?v=${APP_VERSION}`,
   `/tails/1-phase-tail-5.webp?v=${APP_VERSION}`,
+  // `/tails/1-phase-tail-6.webp?v=${APP_VERSION}`,
+
+
 ]
 const frames_2 = [
   `/tails/2-phase-tail-1.webp?v=${APP_VERSION}`,
