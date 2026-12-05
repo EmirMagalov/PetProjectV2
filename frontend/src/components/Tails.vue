@@ -71,21 +71,21 @@ const frames_2 = [
     <AnimatedTail :current-frames="frames_2" style="transform: scaleX(-1);" class="absolute ml-4" />
   </div>
   <div class="relative flex items-center justify-center" v-else-if="gameData.level >= 25">
-    <AnimatedTail :current-frames="frames_1" class="absolute mb-10 mt-3" />
-    <AnimatedTail :current-frames="frames_1" style="transform: scaleX(-1);" class="absolute mb-10" />
+    <AnimatedTail :current-frames="frames_1" class="absolute mb-10 mt-3 mr-4" />
+    <AnimatedTail :current-frames="frames_1" style="transform: scaleX(-1);" class="absolute mb-10 ml-4" />
     <AnimatedTail :current-frames="frames_2" class="absolute  mr-4" />
     <AnimatedTail :current-frames="frames_2" style="transform: scaleX(-1);" class="absolute ml-4" />
   </div>
   <div class="relative flex items-center justify-center" v-else-if="gameData.level >= 20">
-    <AnimatedTail :current-frames="frames_1" class="absolute mb-10 mt-3" />
+    <AnimatedTail :current-frames="frames_1" class="absolute mb-10 mt-3 mr-4" />
     <AnimatedTail :current-frames="frames_2" class="absolute mr-4" />
     <AnimatedTail :current-frames="frames_2" style="transform: scaleX(-1);" class="absolute ml-4" />
 
   </div>
 
   <div class="relative flex items-center justify-center" v-else-if="gameData.level >= 15">
-    <AnimatedTail :current-frames="frames_1" style="transform: scaleX(-1);" class="absolute mt-3" />
-    <AnimatedTail :current-frames="frames_1" class="absolute mt-3" />
+    <AnimatedTail :current-frames="frames_1" style="transform: scaleX(-1);" class="absolute mt-3 ml-4" />
+    <AnimatedTail :current-frames="frames_1" class="absolute mt-3 mr-4" />
   </div>
 
   <div class="relative flex items-center justify-center" v-else-if="lifeStage === 'adult'">
