@@ -168,12 +168,12 @@ function getEggsAsset() {
         alt=""
     />
 
-    <img
-        v-show="isBadMood && lifeStage === 'adult'"
-        src="/character/claws.webp"
-        class="absolute w-45 z-11 pointer-events-none"
-        alt=""
-    />
+<!--    <img-->
+<!--        v-show="isBadMood && lifeStage === 'adult'"-->
+<!--        src="/character/claws.webp"-->
+<!--        class="absolute w-45 z-11 pointer-events-none"-->
+<!--        alt=""-->
+<!--    />-->
     <img
         v-show="isBadMood && lifeStage === 'adult' && isHovered && !batheStatus"
         src="/character/fangs.webp"
