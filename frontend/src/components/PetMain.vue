@@ -696,7 +696,7 @@ const seasonBgSrc = computed(() => {
                   v-show="currentTemp"
                   v-if="location === 'home' || location === 'food'"
                   @click.stop="isForecastOpen = true"
-                  class="absolute right-11.5 top-29 z-15 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
+                  class="absolute right-16 top-29 z-15 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
                   :class="{ 'drop-shadow-[0_0_8px_rgba(74,222,128,0.95)] brightness-125': gameData.sleep }"
               >
                 <div
