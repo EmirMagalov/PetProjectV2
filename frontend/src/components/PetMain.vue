@@ -693,6 +693,7 @@ const seasonBgSrc = computed(() => {
                 {{ currentTime }}
               </div>
               <div
+                  v-show="currentTemp"
                   v-if="location === 'home' || location === 'food'"
                   @click.stop="isForecastOpen = true"
                   class="absolute right-11.5 top-29 z-15 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"

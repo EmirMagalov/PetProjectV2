@@ -2,7 +2,7 @@
 import DailyTasksModal from "@/components/DailyTasks.vue";
 import i18n from "@/scripts/locales/i18n.js";
 import {ref} from "vue";
-import {gameData, showStatsModal} from "@/scripts/useGameStore.js";
+import {gameData, lifeStage, showStatsModal} from "@/scripts/useGameStore.js";
 import {hasAvailableRewards} from "@/scripts/dealyTasks.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {refreshWeatherLang, weatherData} from "@/scripts/weather.js";
@@ -55,7 +55,7 @@ function openBotForGeo() {
           @click.self="showStatsModal = false"
       >
         <div
-            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-5 w-full max-w-xs h-130 shadow-2xl relative flex flex-col justify-between">
+            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-5 w-full max-w-xs min-h-50 shadow-2xl relative flex flex-col justify-between">
 
           <!-- Шапка: Переключатель вкладок + Кнопки смены языка -->
           <div class="flex flex-col gap-2 shrink-0">
@@ -105,7 +105,7 @@ function openBotForGeo() {
 
             </div>
             <!-- Переключатель вкладок -->
-            <div class="flex bg-[#98E5FE]/60 p-1 rounded-2xl border border-[#3399FF]">
+            <div v-show="lifeStage === 'adult'" class="flex bg-[#98E5FE]/60 p-1 rounded-2xl border border-[#3399FF]">
               <button
                   @click="activeTab = 'stats'"
                   class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all"
@@ -132,7 +132,7 @@ function openBotForGeo() {
           </div>
 
           <!-- Центральный блок с контентом и скроллом -->
-          <div class="flex-1 overflow-y-auto my-2 pr-1 custom-scroll">
+          <div v-show="lifeStage === 'adult'" class="flex-1 overflow-y-auto my-2 pr-1 custom-scroll">
             <!-- Вкладка "Задания" -->
             <div v-if="activeTab === 'tasks'">
               <DailyTasksModal/>

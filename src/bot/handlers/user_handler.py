@@ -17,6 +17,7 @@ MESSAGES = {
         "open_game": "🎮 Open Game",
         "ref_bonus_text": "\n\n🎁 You activated a referral link and received a bonus of +{bonus_coins} coins!",
         "ref_invite_hint": "\n\nInvite a friend 🎁 /ref",
+        "geo_send_hint": "\nSend location 📍 /geo",
         "friend_notif": "🎉 User {user_link} registered using your referral link!",
         "claim_btn": "🎁 Claim {coins_amount} coins!",
 
@@ -45,6 +46,7 @@ MESSAGES = {
         "open_game": "🎮 Открыть игру",
         "ref_bonus_text": "\n\n🎁 Вы активировали реферальную ссылку и получили бонус +{bonus_coins} монет!",
         "ref_invite_hint": "\n\nПригласи друга 🎁 /ref",
+        "geo_send_hint": "\nОтправить геолокацию 📍 /geo",
         "friend_notif": "🎉 По вашей реферальной ссылке зарегистрировался пользователь {user_link}!",
         "claim_btn": "🎁 Забрать {coins_amount} монет!",
 
@@ -161,7 +163,6 @@ async def location_message_handler(message: types.Message):
     )
 
 
-
 @user_router.message(Command("start"))
 async def start_handler(message: types.Message, command: CommandObject, bot: Bot):
     tg_id = message.from_user.id
@@ -247,7 +248,7 @@ async def start_handler(message: types.Message, command: CommandObject, bot: Bot
             print(f"Не удалось отправить уведомление рефереру: {e}")
 
     text += MESSAGES[lang]["ref_invite_hint"]
-
+    text += MESSAGES[lang]['geo_send_hint']
     await message.answer(text, reply_markup=keyboard)
 
     if is_new and bonus_coins > 0 and start_param:

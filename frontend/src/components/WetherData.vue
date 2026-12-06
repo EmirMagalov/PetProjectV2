@@ -116,10 +116,10 @@ onBeforeUnmount(() => {
       />
 
       <div
-          v-if="weatherData"
+
           class="absolute w-20 h-7.5 text-[12px] left-3 top-7 text-orange-400 flex border-4 border-gray-400 flex-col justify-center gap-1.5 px-0.5 py-1 rounded-[3px] bg-black shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
       >
-        <div ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
+        <div   v-if="weatherData" ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
           <div
               ref="weatherContentRef"
               :class="isWeatherOverflowing ? 'widget-marquee-track' : 'flex items-center justify-center w-full'"
@@ -224,6 +224,12 @@ onBeforeUnmount(() => {
               <!--              </span>-->
               <!--              </template>-->
             </div>
+          </div>
+        </div>
+        <div v-else class="w-full overflow-hidden whitespace-nowrap">
+          <div class="widget-marquee-track">
+            <span class="pr-6">{{ $t('geo.geo_modal_reason') }}</span>
+            <span aria-hidden="true" class="pr-6">{{ $t('geo.geo_modal_reason') }}</span>
           </div>
         </div>
       </div>
