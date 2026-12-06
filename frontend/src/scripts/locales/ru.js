@@ -14,6 +14,9 @@ export default {
         precip: "Осадки",
         humidity: "Влажность",
     },
+    weather:{
+        feels_like:'Ощущается как'
+    },
     connection_error: "Ошибка подключения",
     retry: "Повторить попытку",
     enter_the_laboratory:"Входим в Лабораторию...",

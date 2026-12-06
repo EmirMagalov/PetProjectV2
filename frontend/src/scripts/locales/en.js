@@ -14,6 +14,9 @@ export default {
         precip: "Precip",
         humidity: "Humidity",
     },
+    weather:{
+        feels_like:'Feels like',
+    },
     home_loading: "home Sweet Home",
     retry: "Retry",
     enter_the_laboratory: "Entering the Laboratory...",

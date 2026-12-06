@@ -531,9 +531,9 @@ async function requestOpenMeteo(lat, lon) {
         params: {
             latitude: gridLat,
             longitude: gridLon,
-            current: "temperature_2m,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
+            current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
             hourly: "precipitation_probability",
-            daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
+            daily: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
             forecast_days: 10,
             timezone: "auto",
         },
@@ -565,7 +565,8 @@ async function requestOpenMeteo(lat, lon) {
         const windMax = dailyRaw.wind_speed_10m_max?.[i] ?? null;
         const windDir = dailyRaw.wind_direction_10m_dominant?.[i] ?? null;
         const snowDepth = dailyRaw.snow_depth_max?.[i] ?? 0;
-
+        const appTempMax = dailyRaw.apparent_temperature_max?.[i] ?? null;
+        const appTempMin = dailyRaw.apparent_temperature_min?.[i] ?? null;
         return {
             date: dateStr, // "YYYY-MM-DD"
             weather_code: code,
@@ -578,12 +579,15 @@ async function requestOpenMeteo(lat, lon) {
             }),
             temp_max: tempMax,
             temp_min: tempMin,
+            apparent_temperature_max: appTempMax,
+            apparent_temperature_min: appTempMin,
             precipitation_probability: dailyRaw.precipitation_probability_max?.[i] ?? null,
             wind_speed_max: windMax,
             wind_direction: windDir,
+
         };
     });
-
+    
     return {
         region: {lat: gridLat, lon: gridLon},
         temperature: current.temperature_2m ?? null,
@@ -595,7 +599,7 @@ async function requestOpenMeteo(lat, lon) {
         wind_direction: current.wind_direction_10m ?? null,
         snow_depth: current.snow_depth ?? 0,
         forecast, // массив из 10 дней
-
+        feels_like: current.apparent_temperature ?? null,
         updated_at: nowSec,
         cached: false,
     };
@@ -909,6 +913,7 @@ export function getDayPhotos(
 
     return fallback ? [fallback] : [];
 }
+
 
 // export function getDayPhotoUrls(day, photoMap = WEATHER_PHOTOS, fallbackUrl = "/weather/clear.webp") {
 //     const photos = getDayPhotos(day, photoMap, {

@@ -1,6 +1,6 @@
 <script setup>
-import { computed, watch, onBeforeUnmount } from "vue";
-import { weatherData, weatherLoading, getDayPhotos } from "@/scripts/weather.js";
+import {computed, watch, onBeforeUnmount} from "vue";
+import {weatherData, weatherLoading, getDayPhotos} from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const props = defineProps({
@@ -86,12 +86,23 @@ watch(
         window.removeEventListener("keydown", onKeyDown);
       }
     },
-    { immediate: true }
+    {immediate: true}
 );
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeyDown);
 });
+
+const currentFeelsLike = computed(() => {
+  const val = Number(weatherData.value?.feels_like);
+  return Number.isFinite(val) ? formatTemp(val) : null;
+});
+
+function formatDayFeelsLike(day) {
+  const val = Number(day?.apparent_temperature_max ?? day?.apparent_temperature_min);
+  return Number.isFinite(val) ? formatTemp(val) : null;
+}
+
 </script>
 
 <template>
@@ -125,11 +136,13 @@ onBeforeUnmount(() => {
                 {{ isRu ? "Прогноз на 10 дней" : "10-Day Forecast" }}
               </h2>
               <p
-                  v-if="weatherData?.locationLabel"
+                  v-if="weatherData?.locationLabel || currentFeelsLike"
                   class="text-[11px] truncate transition-colors duration-500"
                   :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
               >
-                {{ weatherData.locationLabel }}
+                <span v-if="weatherData?.locationLabel">{{ weatherData.locationLabel }}</span>
+
+
               </p>
             </div>
 
@@ -208,19 +221,28 @@ onBeforeUnmount(() => {
                       class="font-normal"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
-                    / {{ formatTemp(day.temp_min) }}
-                  </span>
+    / {{ formatTemp(day.temp_min) }}
+  </span>
+                </div>
+                <div
+                    v-if="formatDayFeelsLike(day)"
+                    class="text-[10px] transition-colors duration-500"
+                    :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                >
+                  {{ isRu ? `Ощущается как ${formatDayFeelsLike(day)}` : `Feels like ${formatDayFeelsLike(day)}` }}
                 </div>
                 <div
                     class="text-[10px] flex items-center justify-end gap-1.5 mt-0.5 transition-colors duration-500"
                     :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
                 >
-                  <div v-if="formatWind(day)" class="flex gap-1 items-center">
+                  <div v-if="formatWind(day)" class="flex gap-1  items-center">
                     <img class="w-3" src="/weather/wind_icon.webp" alt="">
                     <span>{{ formatWind(day) }}</span>
                   </div>
 
-                  <div  v-if="Number.isFinite(Number(day.precipitation_probability)) && Number(day.precipitation_probability) > 0" class="flex gap-1 items-center">
+                  <div
+                      v-if="Number.isFinite(Number(day.precipitation_probability)) && Number(day.precipitation_probability) > 0"
+                      class="flex gap-1  items-center">
                     <img class="w-3" src="/weather/rain_icon.webp" alt="">
                     <span
 
