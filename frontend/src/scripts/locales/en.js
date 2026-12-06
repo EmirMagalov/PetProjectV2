@@ -9,7 +9,7 @@ export default {
         geo_update_hint: "Tap here to send a new location in the bot",
         skip: "Hide",
         no_geo: "Location needed for weather. Tap here to send it in the bot",
-        kph:' kph',
+        kph:' km/h',
         wind:'Wind',
         precip: "Precip",
         humidity: "Humidity",

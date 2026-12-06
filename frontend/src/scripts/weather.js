@@ -127,6 +127,41 @@ export function getSnowLevel(data) {
     return "none";
 }
 
+
+function buildDayConditions({ weather_code, wind_speed, temperature, snow_depth = 0 }) {
+    const code = Number(weather_code);
+    const hasCode = Number.isFinite(code);
+    const wind = Number(wind_speed);
+    const hasWind = Number.isFinite(wind) && wind >= 0;
+    const depth = Number(snow_depth) || 0;
+    const temp = Number(temperature);
+    const isFreezing = Number.isFinite(temp) && temp <= 0;
+
+    const isRain = hasCode && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
+    const isSnow = hasCode && ((code >= 71 && code <= 77) || code === 85 || code === 86);
+    const isThunder = hasCode && code >= 95;
+    const isFog = hasCode && (code === 45 || code === 48);
+    const isCloudy = hasCode && (code === 2 || code === 3 || isRain || isSnow || isThunder);
+    const isClear = hasCode && !isCloudy && !isFog;
+
+    const conditions = [];
+    if (isClear) conditions.push("clear");
+    if (isCloudy) conditions.push("cloudy");
+    if (isFog) conditions.push("fog");
+    if (isRain) conditions.push("rain");
+    if (isSnow) conditions.push("snow");
+    if (isThunder) conditions.push("thunder");
+    if (hasWind && wind > 5) conditions.push("wind");
+    if (hasWind && wind >= 30) conditions.push("strong_wind");
+    if (depth >= 0.03) {
+        conditions.push("snow_cover");
+    } else if (depth >= 0.005 || (isSnow && isFreezing)) {
+        conditions.push("frost");
+    }
+
+    return conditions;
+}
+
 export function getWeatherFlags(data) {
     if (!data) {
         return {
@@ -421,7 +456,17 @@ function normalizeWeather(data, lang = getActiveLang()) {
         data?.placesByLang?.[activeLang] ||
         (!data?.placesByLang ? (data?.locationLabel || data?.placeName) : "") ||
         coordsLabel;
-
+    const normalizedForecast = Array.isArray(data?.forecast)
+        ? data.forecast.map((item) => {
+            // Парсим "YYYY-MM-DD" как локальную дату без сдвига часового пояса
+            const [y, m, d] = String(item.date || "").split("-").map(Number);
+            const dateObj = y && m && d ? new Date(y, m - 1, d) : new Date();
+            return {
+                ...item,
+                ...getDayAndMonth(dateObj, activeLang),
+            };
+        })
+        : [];
     return {
         ...data,
         ...dateInfo,
@@ -436,6 +481,7 @@ function normalizeWeather(data, lang = getActiveLang()) {
         snowLevel: flags.snowLevel,
         condition: mapWeatherCode(data?.weather_code),
         flags,
+        forecast: normalizedForecast
     };
 }
 
@@ -487,7 +533,8 @@ async function requestOpenMeteo(lat, lon) {
             longitude: gridLon,
             current: "temperature_2m,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
             hourly: "precipitation_probability",
-            forecast_days: 1,
+            daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
+            forecast_days: 10,
             timezone: "auto",
         },
         timeout: 8000,
@@ -496,20 +543,49 @@ async function requestOpenMeteo(lat, lon) {
     const current = raw?.current || {};
     const nowSec = Math.floor(Date.now() / 1000);
 
-    // Берём вероятность осадков для текущего часа из hourly
+    // Вероятность осадков для текущего часа из hourly
     let precipProb = null;
     const times = raw?.hourly?.time;
     const probs = raw?.hourly?.precipitation_probability;
     if (Array.isArray(times) && Array.isArray(probs) && times.length === probs.length) {
-        const currentHourPrefix = (current.time || "").slice(0, 13); // "YYYY-MM-DDTHH"
+        const currentHourPrefix = (current.time || "").slice(0, 13);
         const idx = currentHourPrefix
             ? times.findIndex((t) => typeof t === "string" && t.startsWith(currentHourPrefix))
             : -1;
         precipProb = idx >= 0 ? (probs[idx] ?? null) : (probs[0] ?? null);
     }
 
+    // Прогноз на 10 дней
+    const dailyRaw = raw?.daily || {};
+    const dailyTimes = Array.isArray(dailyRaw.time) ? dailyRaw.time : [];
+    const forecast = dailyTimes.map((dateStr, i) => {
+        const code = dailyRaw.weather_code?.[i] ?? null;
+        const tempMax = dailyRaw.temperature_2m_max?.[i] ?? null;
+        const tempMin = dailyRaw.temperature_2m_min?.[i] ?? null;
+        const windMax = dailyRaw.wind_speed_10m_max?.[i] ?? null;
+        const windDir = dailyRaw.wind_direction_10m_dominant?.[i] ?? null;
+        const snowDepth = dailyRaw.snow_depth_max?.[i] ?? 0;
+
+        return {
+            date: dateStr, // "YYYY-MM-DD"
+            weather_code: code,
+            condition: mapWeatherCode(code),
+            conditions: buildDayConditions({
+                weather_code: code,
+                wind_speed: windMax,
+                temperature: tempMax ?? tempMin,
+                snow_depth: snowDepth,
+            }),
+            temp_max: tempMax,
+            temp_min: tempMin,
+            precipitation_probability: dailyRaw.precipitation_probability_max?.[i] ?? null,
+            wind_speed_max: windMax,
+            wind_direction: windDir,
+        };
+    });
+
     return {
-        region: { lat: gridLat, lon: gridLon },
+        region: {lat: gridLat, lon: gridLon},
         temperature: current.temperature_2m ?? null,
         humidity: current.relative_humidity_2m ?? null,
         precipitation_probability: precipProb,
@@ -518,6 +594,7 @@ async function requestOpenMeteo(lat, lon) {
         wind_speed: current.wind_speed_10m ?? null,
         wind_direction: current.wind_direction_10m ?? null,
         snow_depth: current.snow_depth ?? 0,
+        forecast, // массив из 10 дней
 
         updated_at: nowSec,
         cached: false,
@@ -747,3 +824,95 @@ export function getDayAndMonth(date = new Date(), locale = null) {
         fullReadableDate: `${day} ${monthShort} ${year}`,
     };
 }
+
+
+export const WEATHER_PHOTOS = {
+    fog: {
+        id: "fog",
+        src: "/weather/fog.webp",
+        altRu: "Туман",
+        altEn: "Fog",
+    },
+    rain: {
+        id: "rain",
+        src: "/weather/rain.webp",
+        altRu: "Дождь",
+        altEn: "Rain",
+    },
+    snow: {
+        id: "snow",
+        src: "/weather/snow.webp",
+        altRu: "Снег",
+        altEn: "Snow",
+    },
+    thunder: {
+        id: "thunder",
+        src: "/weather/thunder.webp",
+        altRu: "Гроза",
+        altEn: "Thunderstorm",
+    },
+    wind: {
+        id: "wind",
+        src: "/weather/wind.webp",
+        altRu: "Ветер",
+        altEn: "Wind",
+    },
+
+    frost: {
+        id: "frost",
+        src: "/weather/frost.webp",
+        altRu: "Мороз / иней",
+        altEn: "Frost",
+    },
+    snow_cover: {
+        id: "snow_cover",
+        src: "/weather/snow-cover.webp",
+        altRu: "Снежный покров",
+        altEn: "Snow cover",
+    },
+    cloudy: {
+        id: "cloudy",
+        src: "/weather/cloudy.webp",
+        altRu: "Облачно",
+        altEn: "Cloudy",
+    },
+    clear: {
+        id: "clear",
+        src: "/weather/clear.webp",
+        altRu: "Ясно",
+        altEn: "Clear",
+    },
+};
+
+const FALLBACK_PHOTO = {
+    id: "default",
+    src: "/weather/clear.webp",
+    altRu: "Погода",
+    altEn: "Weather",
+};
+
+export function getDayPhotos(
+    day,
+    photoMap = WEATHER_PHOTOS,
+    { deduplicate = true, fallback = FALLBACK_PHOTO } = {}
+) {
+    const rawConditions = Array.isArray(day?.conditions) ? day.conditions : [];
+    const list = deduplicate ? [...new Set(rawConditions)] : rawConditions;
+
+    const photos = list
+        .map((cond) => photoMap[cond] || null)
+        .filter(Boolean);
+
+    if (photos.length > 0) {
+        return photos;
+    }
+
+    return fallback ? [fallback] : [];
+}
+
+// export function getDayPhotoUrls(day, photoMap = WEATHER_PHOTOS, fallbackUrl = "/weather/clear.webp") {
+//     const photos = getDayPhotos(day, photoMap, {
+//         fallback: fallbackUrl ? { src: fallbackUrl } : null,
+//     });
+//     return photos.map((p) => p.src);
+// }

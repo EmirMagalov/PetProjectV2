@@ -1,0 +1,241 @@
+<script setup>
+import { computed, watch, onBeforeUnmount } from "vue";
+import { weatherData, weatherLoading, getDayPhotos } from "@/scripts/weather.js";
+import i18n from "@/scripts/locales/i18n.js";
+
+const props = defineProps({
+  modelValue: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits(["update:modelValue", "close"]);
+
+const isRu = computed(() => {
+  const loc = i18n?.global?.locale?.value || "en";
+  return String(loc).toLowerCase().startsWith("ru");
+});
+
+const isNight = computed(() => {
+  if (typeof weatherData.value?.flags?.isNight === "boolean") {
+    return weatherData.value.flags.isNight;
+  }
+  return weatherData.value?.is_day === 0;
+});
+
+const modalThemeClasses = computed(() =>
+    isNight.value
+        ? "bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 border-indigo-400/20 text-white"
+        : "bg-gradient-to-b from-sky-100 via-sky-200 to-blue-100 border-sky-400/40 text-slate-900"
+);
+
+const headerClasses = computed(() =>
+    isNight.value
+        ? "border-white/10 bg-white/[0.03]"
+        : "border-sky-900/10 bg-white/45"
+);
+
+const dayCardClasses = computed(() =>
+    isNight.value
+        ? "bg-white/[0.05] hover:bg-white/[0.09] border-white/10"
+        : "bg-white/65 hover:bg-white/85 border-sky-900/10 shadow-sm"
+);
+
+const forecastDays = computed(() => {
+  const list = weatherData.value?.forecast;
+  return Array.isArray(list) ? list.slice(0, 10) : [];
+});
+
+function closeModal() {
+  emit("update:modelValue", false);
+  emit("close");
+}
+
+function formatTemp(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return "—";
+  const rounded = Math.round(num);
+  return `${rounded > 0 ? `+${rounded}` : rounded}°`;
+}
+
+function formatWind(day) {
+  const speed = Number(day?.wind_speed_max ?? day?.wind_speed);
+  if (!Number.isFinite(speed)) return null;
+  return `${Math.round(speed)} ${isRu.value ? "км/ч" : "km/h"}`;
+}
+
+function getPhotoAlt(photo) {
+  return isRu.value
+      ? (photo?.altRu || photo?.altEn || photo?.id || "")
+      : (photo?.altEn || photo?.altRu || photo?.id || "");
+}
+
+function onKeyDown(e) {
+  if (e.key === "Escape" && props.modelValue) {
+    closeModal();
+  }
+}
+
+watch(
+    () => props.modelValue,
+    (open) => {
+      if (open) {
+        window.addEventListener("keydown", onKeyDown);
+      } else {
+        window.removeEventListener("keydown", onKeyDown);
+      }
+    },
+    { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onKeyDown);
+});
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition
+        enter-active-class="transition duration-150 ease-out"
+        enter-from-class="opacity-0"
+        enter-to-class="opacity-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="opacity-0"
+    >
+      <div
+          v-if="modelValue"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-3"
+          @click.self="closeModal"
+      >
+        <div
+            class="w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[85vh] transition-colors duration-500"
+            :class="modalThemeClasses"
+            role="dialog"
+            aria-modal="true"
+        >
+          <!-- Шапка -->
+          <div
+              class="flex items-center justify-between px-4 py-3 border-b transition-colors duration-500"
+              :class="headerClasses"
+          >
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold tracking-wide truncate">
+                {{ isRu ? "Прогноз на 10 дней" : "10-Day Forecast" }}
+              </h2>
+              <p
+                  v-if="weatherData?.locationLabel"
+                  class="text-[11px] truncate transition-colors duration-500"
+                  :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
+              >
+                {{ weatherData.locationLabel }}
+              </p>
+            </div>
+
+            <button
+                type="button"
+                class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer"
+                :class="
+                  isNight
+                    ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                    : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+                "
+                :aria-label="isRu ? 'Закрыть' : 'Close'"
+                @click="closeModal"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Список дней -->
+          <div class="p-3 overflow-y-auto space-y-2">
+            <div
+                v-if="weatherLoading && forecastDays.length === 0"
+                class="py-8 text-center text-xs"
+                :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
+            >
+              {{ isRu ? "Загружаем прогноз..." : "Loading forecast..." }}
+            </div>
+
+            <div
+                v-else-if="forecastDays.length === 0"
+                class="py-8 text-center text-xs"
+                :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
+            >
+              {{ isRu ? "Нет данных прогноза на 10 дней" : "No 10-day forecast data available" }}
+            </div>
+
+            <div
+                v-for="(day, index) in forecastDays"
+                :key="day.date || index"
+                class="flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors duration-500"
+                :class="dayCardClasses"
+            >
+              <!-- День недели и дата -->
+              <div class="w-20 shrink-0 leading-tight">
+                <div class="text-xs font-bold">
+                  {{ index === 0 ? (isRu ? "Сегодня" : "Today") : day.weekdayShort }}
+                </div>
+                <div
+                    class="text-[11px] transition-colors duration-500"
+                    :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                >
+                  {{ day.shortDate }}
+                </div>
+              </div>
+
+              <!-- Массив фото под условия дня -->
+              <div class="flex items-center justify-center flex-wrap gap-1 min-w-0 flex-1">
+                <img
+                    v-for="(photo, pIdx) in getDayPhotos(day)"
+                    :key="photo.id || pIdx"
+                    :src="photo.src"
+                    :alt="getPhotoAlt(photo)"
+                    class="w-8 h-8 rounded-md object-cover border shrink-0"
+                    :class="isNight ? 'border-white/15 bg-white/10' : 'border-sky-900/15 bg-white/70'"
+                />
+              </div>
+
+              <!-- Ветер и осадки -->
+              <div class="text-right leading-tight shrink-0 min-w-[68px]">
+                <div
+                    class="text-xs font-mono font-bold transition-colors duration-500"
+                    :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
+                >
+                  {{ formatTemp(day.temp_max) }}
+                  <span
+                      class="font-normal"
+                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                  >
+                    / {{ formatTemp(day.temp_min) }}
+                  </span>
+                </div>
+                <div
+                    class="text-[10px] flex items-center justify-end gap-1.5 mt-0.5 transition-colors duration-500"
+                    :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
+                >
+                  <div v-if="formatWind(day)" class="flex gap-1 items-center">
+                    <img class="w-3" src="/weather/wind_icon.webp" alt="">
+                    <span>{{ formatWind(day) }}</span>
+                  </div>
+
+                  <div  v-if="Number.isFinite(Number(day.precipitation_probability)) && Number(day.precipitation_probability) > 0" class="flex gap-1 items-center">
+                    <img class="w-3" src="/weather/rain_icon.webp" alt="">
+                    <span
+
+                        :class="isNight ? 'text-sky-300' : 'text-sky-700 font-semibold'"
+                    >
+                    {{ Math.round(Number(day.precipitation_probability)) }}%
+                  </span>
+                  </div>
+
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>

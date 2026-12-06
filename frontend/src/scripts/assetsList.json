@@ -384,5 +384,14 @@
   "/tails/2-phase-tail-4.webp",
   "/tails/2-phase-tail-5.webp",
   "/tails/2-phase-tail-6.webp",
-  "/tails/2-phase-tail-7.webp"
+  "/tails/2-phase-tail-7.webp",
+  "/weather/clear.webp",
+  "/weather/cloudy.webp",
+  "/weather/fog.webp",
+  "/weather/frost.webp",
+  "/weather/rain.webp",
+  "/weather/snow-cover.webp",
+  "/weather/snow.webp",
+  "/weather/thunder.webp",
+  "/weather/wind.webp"
 ]

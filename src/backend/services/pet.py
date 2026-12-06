@@ -7,7 +7,7 @@ FORTUNE_COOLDOWN = 86400
 
 # === Настройки расхода (в минуту) ===
 FOOD_PER_MIN_HEALTHY = 0.15
-FOOD_PER_MIN_SICK = 0.25
+FOOD_PER_MIN_SICK = 0.20
 
 ENERGY_PER_MIN_HEALTHY = 0.1
 ENERGY_PER_MIN_SICK = 0.15
@@ -75,7 +75,7 @@ async def pet_tick_job():
         # --- 4. НАКОПЛЕНИЕ ГРЯЗИ И БОЛЕЗНЬ ---
         if pet.stinky and not pet.sick:
             pet.stinky_bad_minutes += 1
-            if pet.stinky_bad_minutes >= 180:
+            if pet.stinky_bad_minutes >= 240:
                 pet.sick = True
                 pet.stinky_bad_minutes = 0
         else:

@@ -37,7 +37,6 @@ import BouncingBall from "@/components/BouncingBall.vue";
 import ShopModal from "@/components/ShopModal.vue";
 import Character from "@/components/Character.vue";
 import CharacterBedRoom from "@/components/CharacterBedRoom.vue";
-import HeaderModalMenu from "@/components/HeaderModalMenu.vue";
 import MoodModal from "@/components/moodModal.vue";
 import {
   fetchWeather,
@@ -50,6 +49,7 @@ import {
 } from "@/scripts/weather.js";
 import WindyLeaves from "@/components/Decorations/WindyLeaves.vue";
 import WetherData from "@/components/WetherData.vue";
+import WeatherForecastModal from "@/components/WeatherForecastModal.vue";
 
 let blinkInterval = null
 let lookInterval = null
@@ -57,7 +57,7 @@ let isDragging = false
 
 
 const isLoading = ref(true);
-
+const isForecastOpen = ref(false);
 // === Адаптивное масштабирование под разные мобильные устройства ===
 
 const BASE_WIDTH = 320
@@ -402,6 +402,7 @@ onMounted(async () => {
       isLoading.value = false
     }, 200)
   }
+  console.log(weatherData.value?.forecast)
 })
 
 onUnmounted(() => {
@@ -690,6 +691,27 @@ const seasonBgSrc = computed(() => {
               >
                 {{ currentTime }}
               </div>
+              <div
+                  v-if="location === 'home' || location === 'food'"
+                  @click.stop="isForecastOpen = true"
+                  class="absolute right-11.5 top-29 z-20 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
+                  :class="{ 'drop-shadow-[0_0_8px_rgba(74,222,128,0.95)] brightness-125': gameData.sleep }"
+              >
+                <div
+                    class="w-10 h-8 rounded-[3px] border-4 border-white p-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.45),0_0_8px_rgba(74,222,128,0.55)] flex flex-col items-center justify-center leading-none select-none"
+                >
+                  <div
+                      class="w-full h-full rounded-[2px] bg-emerald-400 border border-emerald-500/60 font-bold shadow-[inset_0_0_4px_rgba(255,255,255,0.65),0_0_7px_rgba(74,222,128,0.9)] flex items-center justify-center text-[13px] font-mono text-neutral-950"
+                  >
+                    {{
+                      Number.isFinite(Number(weatherData?.temperature))
+                          ? Math.round(Number(weatherData.temperature)) + '°'
+                          : ''
+                    }}
+                  </div>
+                </div>
+              </div>
+
 
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
@@ -813,7 +835,7 @@ const seasonBgSrc = computed(() => {
   <PetActivity/>
   <moodModal v-if="!showGeoPromptModal && !showGeoOverlay"/>
   <ShopModal :is-open="isShopOpen" @close="isShopOpen = false"/>
-
+  <WeatherForecastModal v-model="isForecastOpen" @close="isForecastOpen = false" />
 </template>
 
 <style scoped>
