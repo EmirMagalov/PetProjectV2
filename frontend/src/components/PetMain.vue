@@ -403,7 +403,6 @@ onMounted(async () => {
       isLoading.value = false
     }, 200)
   }
-  console.log(weatherData.value?.forecast)
 })
 
 onUnmounted(() => {

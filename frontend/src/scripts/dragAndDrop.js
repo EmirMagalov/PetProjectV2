@@ -379,7 +379,6 @@ export function handleEnd(itemType, Item) {
 
     lastFoamPos = null
     distanceSinceLastBubble = 0
-    console.log(latherProgress.value)
     if(latherProgress.value>=80){
         statusFoam.value = true
         latherProgress.value = 100

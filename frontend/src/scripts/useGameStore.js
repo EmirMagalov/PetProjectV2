@@ -131,7 +131,7 @@ export const defaultGameData = {
     unlockedClothes: [],
     tutorialCompleted: false,
     referredBy:false,
-    season:getSeasonByMonth(),
+    season:getSeasonByMonth(new Date().getMonth() + 1),
     language: localStorage.getItem('user_language') || 'en',
     cart: {},
     isGameOver: false,
@@ -141,6 +141,7 @@ export const defaultGameData = {
         click: { progress: 0, claimed: false }
     }
 }
+
 export const lifeStage = computed(() => {
     if (gameData.level <= 1) return 'egg'
     if (gameData.level < 10) return 'baby' // или 'child'
