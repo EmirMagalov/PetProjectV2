@@ -55,7 +55,7 @@ function openBotForGeo() {
           @click.self="showStatsModal = false"
       >
         <div
-            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-5 w-full max-w-xs min-h-50 shadow-2xl relative flex flex-col justify-between">
+            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-5 w-full max-w-xs min-h-50 max-h-140 shadow-2xl relative flex flex-col justify-between">
 
           <!-- Шапка: Переключатель вкладок + Кнопки смены языка -->
           <div class="flex flex-col gap-2 shrink-0">
@@ -105,7 +105,7 @@ function openBotForGeo() {
 
             </div>
             <!-- Переключатель вкладок -->
-            <div v-show="lifeStage === 'adult'" class="flex bg-[#98E5FE]/60 p-1 rounded-2xl border border-[#3399FF]">
+            <div v-show="gameData.level > 1" class="flex bg-[#98E5FE]/60 p-1 rounded-2xl border border-[#3399FF]">
               <button
                   @click="activeTab = 'stats'"
                   class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all"
@@ -132,7 +132,7 @@ function openBotForGeo() {
           </div>
 
           <!-- Центральный блок с контентом и скроллом -->
-          <div v-show="lifeStage === 'adult'" class="flex-1 overflow-y-auto my-2 pr-1 custom-scroll">
+          <div v-show="gameData.level > 1" class="flex-1 overflow-y-auto my-2 pr-1 custom-scroll">
             <!-- Вкладка "Задания" -->
             <div v-if="activeTab === 'tasks'">
               <DailyTasksModal/>
