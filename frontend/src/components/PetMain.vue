@@ -39,6 +39,7 @@ import Character from "@/components/Character.vue";
 import CharacterBedRoom from "@/components/CharacterBedRoom.vue";
 import MoodModal from "@/components/moodModal.vue";
 import {
+  currentTemp,
   fetchWeather,
   geoPermissionState,
   geoSkipped, getDayAndMonth, hasSavedCoords,
@@ -704,9 +705,7 @@ const seasonBgSrc = computed(() => {
                       class="w-full h-full rounded-[2px] bg-emerald-400 border border-emerald-500/60 font-bold shadow-[inset_0_0_4px_rgba(255,255,255,0.65),0_0_7px_rgba(74,222,128,0.9)] flex items-center justify-center text-[13px] font-mono text-neutral-950"
                   >
                     {{
-                      Number.isFinite(Number(weatherData?.temperature))
-                          ? Math.round(Number(weatherData.temperature)) + '°'
-                          : ''
+                      currentTemp
                     }}
                   </div>
                 </div>

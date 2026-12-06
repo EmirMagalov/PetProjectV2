@@ -1,8 +1,6 @@
 <script setup>
-import {expPercentage} from "@/scripts/level.js";
 import DailyTasksModal from "@/components/DailyTasks.vue";
 import i18n from "@/scripts/locales/i18n.js";
-import {syncToBackend} from "@/scripts/api.js";
 import {ref} from "vue";
 import {gameData, showStatsModal} from "@/scripts/useGameStore.js";
 import {hasAvailableRewards} from "@/scripts/dealyTasks.js";
@@ -99,7 +97,12 @@ function openBotForGeo() {
                 @keydown.enter="openBotForGeo"
                 class="px-3 py-1.5 rounded-2xl bg-amber-100/90 border border-amber-300 text-[11px] leading-snug text-amber-900 font-medium cursor-pointer active:scale-[0.99] transition"
             >
-              {{ $t('geo.geo_update_hint') }}
+              <div class="flex items-center gap-1">
+                <img class="w-5" src="/gamePlay/location.webp" alt="">
+                <span>  {{ $t('geo.geo_update_hint') }}</span>
+              </div>
+
+
             </div>
             <!-- Переключатель вкладок -->
             <div class="flex bg-[#98E5FE]/60 p-1 rounded-2xl border border-[#3399FF]">

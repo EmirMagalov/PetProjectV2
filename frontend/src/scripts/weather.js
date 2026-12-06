@@ -587,7 +587,7 @@ async function requestOpenMeteo(lat, lon) {
 
         };
     });
-    
+
     return {
         region: {lat: gridLat, lon: gridLon},
         temperature: current.temperature_2m ?? null,
@@ -914,7 +914,16 @@ export function getDayPhotos(
     return fallback ? [fallback] : [];
 }
 
-
+export function formatTemp(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return "—";
+    const rounded = Math.round(num);
+    return `${rounded > 0 ? `+${rounded}` : rounded}°`;
+}
+export const currentTemp = computed(() => {
+    const val = Number(weatherData.value?.temperature);
+    return Number.isFinite(val) ? formatTemp(val) : null;
+});
 // export function getDayPhotoUrls(day, photoMap = WEATHER_PHOTOS, fallbackUrl = "/weather/clear.webp") {
 //     const photos = getDayPhotos(day, photoMap, {
 //         fallback: fallbackUrl ? { src: fallbackUrl } : null,

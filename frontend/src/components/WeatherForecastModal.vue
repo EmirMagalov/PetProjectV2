@@ -1,6 +1,6 @@
 <script setup>
 import {computed, watch, onBeforeUnmount} from "vue";
-import {weatherData, weatherLoading, getDayPhotos} from "@/scripts/weather.js";
+import {weatherData, weatherLoading, getDayPhotos, formatTemp, currentTemp} from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const props = defineProps({
@@ -52,12 +52,6 @@ function closeModal() {
   emit("close");
 }
 
-function formatTemp(val) {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return "—";
-  const rounded = Math.round(num);
-  return `${rounded > 0 ? `+${rounded}` : rounded}°`;
-}
 
 function formatWind(day) {
   const speed = Number(day?.wind_speed_max ?? day?.wind_speed);
@@ -135,15 +129,23 @@ function formatDayFeelsLike(day) {
               <h2 class="text-sm font-bold tracking-wide truncate">
                 {{ isRu ? "Прогноз на 10 дней" : "10-Day Forecast" }}
               </h2>
-              <p
-                  v-if="weatherData?.locationLabel || currentFeelsLike"
-                  class="text-[11px] truncate transition-colors duration-500"
+              <div
+                  v-if="weatherData?.locationLabel || currentTemp || currentFeelsLike"
+                  class="text-[14px] truncate transition-colors duration-500"
                   :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
               >
-                <span v-if="weatherData?.locationLabel">{{ weatherData.locationLabel }}</span>
+                <div class="flex items-center gap-1 ">
+                  <img class="w-3" src="/gamePlay/location.webp" alt="">
+                  <span v-if="weatherData?.locationLabel"> {{ weatherData.locationLabel }}</span>
+                </div>
 
+                <span v-if="currentTemp">{{ currentTemp }}</span>
 
-              </p>
+                <span v-if="(weatherData?.locationLabel || currentTemp) && currentFeelsLike"> / </span>
+                <span v-if="currentFeelsLike">
+    {{ isRu ? `ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
+  </span>
+              </div>
             </div>
 
             <button
@@ -216,12 +218,12 @@ function formatDayFeelsLike(day) {
                     class="text-xs font-mono font-bold transition-colors duration-500"
                     :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
                 >
-                  {{ formatTemp(day.temp_max) }}
+                  ↑{{ formatTemp(day.temp_max) }}
                   <span
                       class="font-normal"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
-    / {{ formatTemp(day.temp_min) }}
+    / ↓{{ formatTemp(day.temp_min) }}
   </span>
                 </div>
                 <div

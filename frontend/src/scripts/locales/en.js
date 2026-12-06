@@ -4,9 +4,9 @@ export default {
     geo: {
         geo_loading: "Loading geodata...",
         geo_modal_title: "Live weather in game",
-        geo_modal_reason: "Share your location so the in-game weather matches yours. You can always send it through our bot later",
+        geo_modal_reason: "Share your location so your pet sees the same weather outside its window as you do. You can send it anytime via our bot",
         geo_allow_btn: "Share location",
-        geo_update_hint: "Tap here to send a new location in the bot",
+        geo_update_hint: "Tap to update your location in the bot so the weather adjusts to your new spot",
         skip: "Hide",
         no_geo: "Location needed for weather. Tap here to send it in the bot",
         kph:' km/h',
