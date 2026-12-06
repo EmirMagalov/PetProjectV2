@@ -469,7 +469,32 @@ function initLevel() {
                 }
             }
         }
+        if (level.value >= LEVEL_CONFIG.CHAINS_START_LEVEL && !isJellyLevel.value) {
+            const maxChainsLimit = gridSize.value === 8 ? 8 : 5
+            targetChains = Math.min(maxChainsLimit, 2 + Math.floor((level.value - LEVEL_CONFIG.CHAINS_START_LEVEL) / 2))
 
+            let spawnedChains = 0
+            let chainAttempts = 0
+
+            while (spawnedChains < targetChains && chainAttempts < 100) {
+                chainAttempts++
+                const r = Math.floor(Math.random() * gridRows.value)
+                const c = Math.floor(Math.random() * gridCols.value)
+                const cell = tempBoard[r]?.[c]
+
+                if (
+                    cell &&
+                    !cell.obstacle &&
+                    !cell.unbreakable &&
+                    !cell.jelly &&
+                    !cell.chained &&
+                    cell.type
+                ) {
+                    cell.chained = true
+                    spawnedChains++
+                }
+            }
+        }
         // Проверяем матчи и ходы:
         // НАМ НУЖНО: 0 готовых матчей на старте, но ХОТЯ БЫ ОДИН возможный ход!
         const initialMatchCheck = findMatchGroups(tempBoard);
