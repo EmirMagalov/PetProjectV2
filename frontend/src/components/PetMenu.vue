@@ -272,7 +272,7 @@ watch(serumEl, (newEl) => {
                   ref="foodEl"
                   style="touch-action: none; will-change: transform;"
                   :style="{ 'background-image': currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
-                  class="relative z-10 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  class="relative z-15 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
 
               ></div>
             </div>
@@ -325,7 +325,7 @@ watch(serumEl, (newEl) => {
                   ref="serumEl"
                   style="touch-action: none; will-change: transform;"
                   :style="{ 'background-image': currentSerumImage ? `url('${currentSerumImage}')` : 'none' }"
-                  class="relative z-10 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  class="relative z-15 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
               ></div>
             </div>
           </template>
