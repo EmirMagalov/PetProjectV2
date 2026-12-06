@@ -146,7 +146,7 @@ function formatDayFeelsLike(day, index = -1) {
 
                 <span v-if="(weatherData?.locationLabel || currentTemp) && currentFeelsLike"> / </span>
                 <span v-if="currentFeelsLike">
-    {{ isRu ? `ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
+    {{ isRu ? `Ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
   </span>
               </div>
             </div>
