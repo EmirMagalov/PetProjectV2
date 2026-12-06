@@ -92,7 +92,10 @@ const currentFeelsLike = computed(() => {
   return Number.isFinite(val) ? formatTemp(val) : null;
 });
 
-function formatDayFeelsLike(day) {
+function formatDayFeelsLike(day, index = -1) {
+  if (index === 0 && currentFeelsLike.value) {
+    return currentFeelsLike.value;
+  }
   const val = Number(day?.apparent_temperature_max ?? day?.apparent_temperature_min);
   return Number.isFinite(val) ? formatTemp(val) : null;
 }
@@ -227,11 +230,11 @@ function formatDayFeelsLike(day) {
   </span>
                 </div>
                 <div
-                    v-if="formatDayFeelsLike(day)"
+                    v-if="formatDayFeelsLike(day, index)"
                     class="text-[10px] transition-colors duration-500"
                     :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                 >
-                  {{ isRu ? `Ощущается как ${formatDayFeelsLike(day)}` : `Feels like ${formatDayFeelsLike(day)}` }}
+                  {{ isRu ? `Ощущается как ${formatDayFeelsLike(day, index)}` : `Feels like ${formatDayFeelsLike(day, index)}` }}
                 </div>
                 <div
                     class="text-[10px] flex items-center justify-end gap-1.5 mt-0.5 transition-colors duration-500"
