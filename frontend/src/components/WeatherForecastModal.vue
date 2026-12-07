@@ -1,6 +1,6 @@
 <script setup>
 import {computed, watch, onBeforeUnmount, ref} from "vue";
-import {weatherData, weatherLoading, getDayPhotos, formatTemp, currentTemp} from "@/scripts/weather.js";
+import {weatherData, weatherLoading, getDayPhotos, formatTemp, currentTemp, fetchWeather} from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const props = defineProps({
@@ -50,6 +50,10 @@ const forecastDays = computed(() => {
 function closeModal() {
   emit("update:modelValue", false);
   emit("close");
+}
+
+function handleRefreshWeather() {
+  fetchWeather();
 }
 
 function getCardWind(day, index = -1) {
@@ -220,19 +224,37 @@ function formatHourLabel(item) {
               </div>
             </div>
 
-            <button
-                type="button"
-                class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer"
-                :class="
-                  isNight
-                    ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
-                    : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
-                "
-                :aria-label="isRu ? 'Закрыть' : 'Close'"
-                @click="closeModal"
-            >
-              ✕
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                  type="button"
+                  class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+                  :class="
+                    isNight
+                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+                  "
+                  :disabled="weatherLoading"
+                  :title="isRu ? 'Обновить погоду' : 'Refresh weather'"
+                  :aria-label="isRu ? 'Обновить погоду' : 'Refresh weather'"
+                  @click="handleRefreshWeather"
+              >
+                <span :class="weatherLoading ? 'animate-spin inline-block' : ''">↻</span>
+              </button>
+
+              <button
+                  type="button"
+                  class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer"
+                  :class="
+                    isNight
+                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+                  "
+                  :aria-label="isRu ? 'Закрыть' : 'Close'"
+                  @click="closeModal"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <!-- Список дней -->
@@ -452,4 +474,3 @@ function formatHourLabel(item) {
     </Transition>
   </Teleport>
 </template>
-```[cite: 7, 10]
