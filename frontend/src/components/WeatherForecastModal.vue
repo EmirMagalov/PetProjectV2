@@ -52,10 +52,29 @@ function closeModal() {
   emit("close");
 }
 
-function formatWind(day) {
-  const speed = Number(day?.wind_speed_max ?? day?.wind_speed);
+function getCardWind(day, index = -1) {
+  const w = weatherData.value;
+  const speed = index === 0
+      ? Number(w?.wind_speed ?? day?.wind_speed_max ?? day?.wind_speed)
+      : Number(day?.wind_speed_max ?? day?.wind_speed);
   if (!Number.isFinite(speed)) return null;
   return `${Math.round(speed)} ${isRu.value ? "км/ч" : "km/h"}`;
+}
+
+function getCardPrecip(day, index = -1) {
+  const w = weatherData.value;
+  const precip = index === 0
+      ? Number(w?.precipitation_probability ?? day?.precipitation_probability)
+      : Number(day?.precipitation_probability);
+  return Number.isFinite(precip) ? Math.round(precip) : null;
+}
+
+function getCardHumidity(day, index = -1) {
+  const w = weatherData.value;
+  const humidity = index === 0
+      ? Number(w?.humidity ?? day?.humidity)
+      : Number(day?.humidity);
+  return Number.isFinite(humidity) ? Math.round(humidity) : null;
 }
 
 function getPhotoAlt(photo) {
@@ -230,11 +249,11 @@ function formatHourLabel(item) {
               >
                 <!-- Значок доступности переворота в 12-часовой вид -->
                 <span
-                    class="absolute top-1.5 right-2 text-[9px] leading-none pointer-events-none select-none font-medium"
+                    class="absolute top-1.5 left-2 text-[12px] leading-none pointer-events-none select-none font-medium"
                     :class="isNight ? 'text-indigo-200/50' : 'text-slate-500/70'"
                     aria-hidden="true"
                 >
-                  ↻ {{ isRu ? "12ч" : "12h" }}
+                  {{ isDayFlipped(day, index) ? "▲" : "▼" }}
                 </span>
 
                 <!-- День недели и дата -->
@@ -288,29 +307,29 @@ function formatHourLabel(item) {
                       :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
                   >
                     <div class="flex items-center justify-end gap-2">
-                      <div v-if="formatWind(day)" class="flex gap-1 items-center">
+                      <div v-if="getCardWind(day, index)" class="flex gap-1 items-center">
                         <img class="w-3" src="/weather/wind_icon.webp" alt="">
-                        <span>{{ formatWind(day) }}</span>
+                        <span>{{ getCardWind(day, index) }}</span>
                       </div>
 
                       <div
-                          v-if="Number.isFinite(Number(day.precipitation_probability))"
+                          v-if="getCardPrecip(day, index) !== null"
                           class="flex gap-1 items-center"
                       >
                         <img class="w-3" src="/weather/rain_icon.webp" alt="">
                         <span :class="isNight ? 'text-sky-300' : 'text-sky-700 font-semibold'">
-                          {{ Math.round(Number(day.precipitation_probability)) }}%
+                          {{ getCardPrecip(day, index) }}%
                         </span>
                       </div>
                     </div>
 
                     <div
-                        v-if="Number.isFinite(Number(day.humidity))"
+                        v-if="getCardHumidity(day, index) !== null"
                         class="w-full flex gap-1 items-center justify-center"
                         :title="isRu ? 'Влажность' : 'Humidity'"
                     >
                       <img class="w-3" src="/weather/humidity_icon.webp" alt="">
-                      <span>{{ Math.round(Number(day.humidity)) }}%</span>
+                      <span>{{ getCardHumidity(day, index) }}%</span>
                     </div>
                   </div>
                 </div>
@@ -329,12 +348,9 @@ function formatHourLabel(item) {
                     :class="isNight ? 'border-white/10' : 'border-sky-900/10'"
                 >
                   <div class="flex items-center justify-between text-[10px] leading-none">
-                    <span class="font-bold">
-                      {{ index === 0 ? (isRu ? "Сегодня · 12ч + 1" : "Today · 12h + 1") : `${day.weekdayShort} ${day.shortDate} · 12ч + 1` }}
-                    </span>
-                    <span :class="isNight ? 'text-indigo-200/60' : 'text-slate-500'">
-                      {{ isRu ? "Свернуть ↺" : "Collapse ↺" }}
-                    </span>
+<!--                    <span class="font-bold">-->
+<!--                      {{ index === 0 ? (isRu ? "Сегодня" : "Today") : `${day.weekdayShort} ${day.shortDate}` }}-->
+<!--                    </span>-->
                   </div>
 
                   <div
@@ -402,7 +418,7 @@ function formatHourLabel(item) {
                       class="py-3 text-center text-[10px]"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
-                    {{ isRu ? "Нет почасовых данных за 12ч + 1" : "No 12h + 1 hourly data" }}
+                    {{ isRu ? "Нет почасовых данных за 12ч" : "No 12h hourly data" }}
                   </div>
                 </div>
               </div>

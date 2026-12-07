@@ -708,12 +708,12 @@ const seasonBgSrc = computed(() => {
                       currentTemp
                     }}
                   </div>
-<!--                  <div-->
-<!--                      class="absolute -top-1 -right-1 w-3 h-3 animate-pulse text-[8px] font-black flex items-center justify-center leading-none pointer-events-none"-->
-<!--                      aria-hidden="true"-->
-<!--                  >-->
-<!--                    <img src="/gamePlay/question_mark.webp" alt="">-->
-<!--                  </div>-->
+                  <div
+                      class="absolute top-1 left-1/2 -translate-1/2 w-3 h-3 animate-pulse text-[8px] font-black flex items-center justify-center leading-none pointer-events-none"
+                      aria-hidden="true"
+                  >
+                    ▼
+                  </div>
                 </div>
               </div>
 
