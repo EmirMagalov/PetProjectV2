@@ -1,5 +1,5 @@
 <script setup>
-import {getDayAndMonth, weatherData} from "@/scripts/weather.js";
+import {formatTemp, formatWindSpeed, getDayAndMonth, tempUnit, weatherData, windUnit} from "@/scripts/weather.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from "vue";
 import {gameData, scale, location} from "@/scripts/useGameStore.js";
@@ -83,6 +83,8 @@ watch(
       () => weatherData.value?.wind_speed,
       () => weatherData.value?.humidity,
       () => weatherData.value?.precipitation_probability,
+      () => tempUnit.value,
+      () => windUnit.value,
       () => location.value,
       scale,
     ],
@@ -119,7 +121,7 @@ onBeforeUnmount(() => {
 
           class="absolute w-20 h-7.5 text-[12px] left-3 top-7 text-orange-400 flex border-4 border-gray-400 flex-col justify-center gap-1.5 px-0.5 py-1 rounded-[3px] bg-black shadow-[0_0_0px_rgba(52,211,153,0.65),inset_0_0_0px_rgba(167,243,208,0.6)] backdrop-blur-[1px]"
       >
-        <div   v-if="weatherData" ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
+        <div v-if="weatherData" ref="weatherViewportRef" class="w-full overflow-hidden whitespace-nowrap">
           <div
               ref="weatherContentRef"
               :class="isWeatherOverflowing ? 'widget-marquee-track' : 'flex items-center justify-center w-full'"
@@ -139,24 +141,27 @@ onBeforeUnmount(() => {
               </span>
               <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
               <span class="leading-none text-center">
-                {{
+  {{
                   Number.isFinite(Number(weatherData?.temperature))
-                      ? Math.round(Number(weatherData.temperature)) + ' °C'
+                      ? formatTemp(weatherData.temperature)
                       : ''
                 }}
-              </span>
+</span>
               <span class="leading-none text-center">
-                {{
+  {{
                   Number.isFinite(Number(weatherData?.feels_like))
-                      ? $t("weather.feels_like") + ' ' + Math.round(Number(weatherData.feels_like)) + ' °C'
+                      ? $t("weather.feels_like") + ' ' + formatTemp(weatherData.feels_like)
                       : ''
                 }}
-              </span>
-              <template v-if="Number.isFinite(Number(weatherData?.wind_speed))">
+</span>
+              <template
+                  v-if="formatWindSpeed(weatherData?.wind_speed, activeLocationLabel ? true : false) || Number.isFinite(Number(weatherData?.wind_speed))">
                 <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
                 <span class="leading-none text-center">
-                  {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
-                </span>
+    {{
+                    $t("geo.wind") + ' ' + (formatWindSpeed(weatherData.wind_speed, (gameData.language || i18n.global.locale.value || 'en').startsWith('ru')) || '')
+                  }}
+  </span>
               </template>
               <!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
               <!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->
@@ -188,24 +193,24 @@ onBeforeUnmount(() => {
               </span>
               <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
               <span class="leading-none text-center">
-                {{
+  {{
                   Number.isFinite(Number(weatherData?.temperature))
-                      ? Math.round(Number(weatherData.temperature)) + ' °C'
+                      ? formatTemp(weatherData.temperature)
                       : ''
                 }}
-              </span>
+</span>
               <span class="leading-none text-center">
-                {{
+  {{
                   Number.isFinite(Number(weatherData?.feels_like))
-                      ? $t("weather.feels_like") + ' ' + Math.round(Number(weatherData.feels_like)) + ' °C'
+                      ? $t("weather.feels_like") + ' ' + formatTemp(weatherData.feels_like)
                       : ''
                 }}
-              </span>
-              <template v-if="Number.isFinite(Number(weatherData?.wind_speed))">
+</span>
+              <template v-if="formatWindSpeed(weatherData?.wind_speed, activeLocationLabel ? true : false) || Number.isFinite(Number(weatherData?.wind_speed))">
                 <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>
                 <span class="leading-none text-center">
-                  {{ $t("geo.wind") + ' ' + Math.round(Number(weatherData.wind_speed)) + ' ' + $t("geo.kph") }}
-                </span>
+    {{ $t("geo.wind") + ' ' + (formatWindSpeed(weatherData.wind_speed, (gameData.language || i18n.global.locale.value || 'en').startsWith('ru')) || '') }}
+  </span>
               </template>
               <!--              <template v-if="Number.isFinite(Number(weatherData?.precipitation_probability))">-->
               <!--                <div class="h-2 w-[1px] bg-orange-400/60 shrink-0"></div>-->

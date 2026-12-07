@@ -532,14 +532,13 @@ async function requestOpenMeteo(lat, lon) {
             latitude: gridLat,
             longitude: gridLon,
             current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
-            hourly: "precipitation_probability,wind_speed_10m,relative_humidity_2m",
+            hourly: "temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m",
             daily: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,relative_humidity_2m_max,relative_humidity_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
             forecast_days: 10,
             timezone: "auto",
         },
         timeout: 8000,
     });
-
     const current = raw?.current || {};
     const nowSec = Math.floor(Date.now() / 1000);
 
@@ -549,7 +548,7 @@ async function requestOpenMeteo(lat, lon) {
     const probs = raw?.hourly?.precipitation_probability;
     const hourlyWind = raw?.hourly?.wind_speed_10m;
     const hourlyHumidity = raw?.hourly?.relative_humidity_2m;
-
+    const hourlyTemp = raw?.hourly?.temperature_2m;
     if (Array.isArray(times) && Array.isArray(probs) && times.length === probs.length) {
         const currentHourPrefix = (current.time || "").slice(0, 13);
         const idx = currentHourPrefix
@@ -557,18 +556,21 @@ async function requestOpenMeteo(lat, lon) {
             : -1;
         precipProb = idx >= 0 ? (probs[idx] ?? null) : (probs[0] ?? null);
     }
+
     const hourlyByDay = new Map();
     if (Array.isArray(times)) {
         times.forEach((isoTime, hIdx) => {
             if (typeof isoTime !== "string" || isoTime.length < 16) return;
             const dayKey = isoTime.slice(0, 10);
             const hourNum = Number(isoTime.slice(11, 13));
+
             if (!hourlyByDay.has(dayKey)) {
                 hourlyByDay.set(dayKey, []);
             }
             hourlyByDay.get(dayKey).push({
                 hour: hourNum,
                 label: `${String(hourNum).padStart(2, "0")}:00`,
+                temp: Number.isFinite(Number(hourlyTemp?.[hIdx])) ? Number(hourlyTemp[hIdx]) : null,
                 wind: Number.isFinite(Number(hourlyWind?.[hIdx])) ? Number(hourlyWind[hIdx]) : null,
                 precip: Number.isFinite(Number(probs?.[hIdx])) ? Number(probs[hIdx]) : null,
                 humidity: Number.isFinite(Number(hourlyHumidity?.[hIdx])) ? Number(hourlyHumidity[hIdx]) : null,
@@ -634,6 +636,7 @@ async function requestOpenMeteo(lat, lon) {
             humidity,
             humidity_max: humidityMax,
             humidity_min: humidityMin,
+            hourly_24h: slice24h,
             hourly_12h: slice24h,
 
         };
@@ -965,12 +968,7 @@ export function getDayPhotos(
     return fallback ? [fallback] : [];
 }
 
-export function formatTemp(val) {
-    const num = Number(val);
-    if (!Number.isFinite(num)) return "—";
-    const rounded = Math.round(num);
-    return `${rounded > 0 ? `+${rounded}` : rounded}°`;
-}
+
 export const currentTemp = computed(() => {
     const val = Number(weatherData.value?.temperature);
     return Number.isFinite(val) ? formatTemp(val) : null;
@@ -981,3 +979,46 @@ export const currentTemp = computed(() => {
 //     });
 //     return photos.map((p) => p.src);
 // }
+
+export const tempUnit = ref(localStorage.getItem("pet_temp_unit") || "c"); // "c" | "f"
+export const windUnit = ref(localStorage.getItem("pet_wind_unit") || "kmh"); // "kmh" | "ms"
+
+export function setTempUnit(unit) {
+    tempUnit.value = unit === "f" ? "f" : "c";
+    try {
+        localStorage.setItem("pet_temp_unit", tempUnit.value);
+    } catch {}
+}
+
+export function setWindUnit(unit) {
+    windUnit.value = unit === "ms" ? "ms" : "kmh";
+    try {
+        localStorage.setItem("pet_wind_unit", windUnit.value);
+    } catch {}
+}
+
+export function convertTempValue(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return null;
+    if (tempUnit.value === "f") {
+        return (num * 9) / 5 + 32;
+    }
+    return num;
+}
+
+export function formatTemp(val) {
+    const converted = convertTempValue(val);
+    if (!Number.isFinite(converted)) return "—";
+    const rounded = Math.round(converted);
+    return `${rounded > 0 ? `+${rounded}` : rounded}°${tempUnit.value === "f" ? "F" : "С"}`;
+}
+
+export function formatWindSpeed(val, isRu = true) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return null;
+    if (windUnit.value === "ms") {
+        const ms = num / 3.6;
+        return `${ms.toFixed(1).replace(/\.0$/, "")} ${isRu ? "м/с" : "m/s"}`;
+    }
+    return `${Math.round(num)} ${isRu ? "км/ч" : "km/h"}`;
+}

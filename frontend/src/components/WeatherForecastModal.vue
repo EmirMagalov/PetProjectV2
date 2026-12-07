@@ -1,6 +1,14 @@
 <script setup>
 import {computed, watch, onBeforeUnmount, ref} from "vue";
-import {weatherData, weatherLoading, getDayPhotos, formatTemp, currentTemp, fetchWeather} from "@/scripts/weather.js";
+import {
+  weatherData,
+  weatherLoading,
+  getDayPhotos,
+  formatTemp,
+  currentTemp,
+  fetchWeather,
+  setWindUnit, windUnit, setTempUnit, tempUnit, formatWindSpeed
+} from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const props = defineProps({
@@ -61,8 +69,7 @@ function getCardWind(day, index = -1) {
   const speed = index === 0
       ? Number(w?.wind_speed ?? day?.wind_speed_max ?? day?.wind_speed)
       : Number(day?.wind_speed_max ?? day?.wind_speed);
-  if (!Number.isFinite(speed)) return null;
-  return `${Math.round(speed)} ${isRu.value ? "км/ч" : "km/h"}`;
+  return formatWindSpeed(speed, isRu.value);
 }
 
 function getMaxWind(day) {
@@ -76,8 +83,7 @@ function getMaxWind(day) {
       maxVal = Math.max(...speeds);
     }
   }
-  if (!Number.isFinite(maxVal)) return null;
-  return `${Math.round(maxVal)} ${isRu.value ? "км/ч" : "km/h"}`;
+  return formatWindSpeed(maxVal, isRu.value);
 }
 
 function getCardPrecip(day, index = -1) {
@@ -225,6 +231,33 @@ function formatHourLabel(item) {
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                    type="button"
+                    class="px-2 h-7 rounded-lg text-[11px] font-mono font-bold active:scale-95 transition cursor-pointer"
+                    :class="
+        isNight
+          ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+          : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+      "
+                    @click="setTempUnit(tempUnit === 'c' ? 'f' : 'c')"
+                >
+                  {{ tempUnit === "c" ? "°C" : "°F" }}
+                </button>
+
+                <button
+                    type="button"
+                    class="px-2 h-7 rounded-lg text-[11px] font-mono font-bold active:scale-95 transition cursor-pointer"
+                    :class="
+        isNight
+          ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+          : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+      "
+                    @click="setWindUnit(windUnit === 'kmh' ? 'ms' : 'kmh')"
+                >
+                  {{ windUnit === "kmh" ? (isRu ? "км/ч" : "km/h") : (isRu ? "м/с" : "m/s") }}
+                </button>
+              </div>
               <button
                   type="button"
                   class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
@@ -254,6 +287,7 @@ function formatHourLabel(item) {
               >
                 ✕
               </button>
+
             </div>
           </div>
 
@@ -381,7 +415,7 @@ function formatHourLabel(item) {
               <div
                   class="transition-all duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
                   :style="{
-                    maxHeight: isDayFlipped(day, index) ? '220px' : '0px',
+                    maxHeight: isDayFlipped(day, index) ? '255px' : '0px',
                     opacity: isDayFlipped(day, index) ? 1 : 0,
                   }"
               >
@@ -417,6 +451,19 @@ function formatHourLabel(item) {
                         {{ formatHourLabel(h) }}
                       </div>
 
+                      <!-- Температура (первой над ветром) -->
+                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                        <div class="text-[8.5px] opacity-75">
+                          {{ isRu ? "Темп." : "Temp." }}
+                        </div>
+                        <div
+                            class="font-bold text-[10px]"
+                            :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
+                        >
+                          {{ Number.isFinite(Number(h.temp)) ? formatTemp(h.temp) : "—" }}
+                        </div>
+                      </div>
+
                       <!-- Ветер -->
                       <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
                         <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
@@ -424,7 +471,7 @@ function formatHourLabel(item) {
                           <span>{{ isRu ? "Ветер" : "Wind" }}</span>
                         </div>
                         <div class="font-bold text-[10px]">
-                          {{ Number.isFinite(Number(h.wind)) ? `${Math.round(Number(h.wind))}${isRu ? " км/ч" : ""}` : "—" }}
+                          {{ formatWindSpeed(h.wind, isRu) ?? "—" }}
                         </div>
                       </div>
 
