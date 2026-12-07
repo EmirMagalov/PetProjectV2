@@ -44,7 +44,7 @@ function triggerPop() {
 }
 
 function handleEggClick() {
-  addExp(0.4);
+  addExp(0.8);
   if (isFlips.value || isEggShaking.value) return;
 
   const randomChance = Math.random();

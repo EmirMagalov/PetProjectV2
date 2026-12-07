@@ -70,7 +70,7 @@ function handleBlur() {
                 @keydown.enter="finishEditing"
                 @pointerdown.stop
                 @click.stop
-                class="w-full bg-transparent text-center font-bold text-[10px] text-white text-shadow-2xs text-shadow-red-500 outline-none"
+                class="w-full bg-transparent text-center font-bold text-[10px] text-white text-shadow-2xs text-shadow-black outline-none"
             />
           </div>
         </div>

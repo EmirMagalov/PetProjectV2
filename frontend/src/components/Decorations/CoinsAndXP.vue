@@ -4,7 +4,7 @@ import {activeCoins, activeExp} from "@/scripts/actions.js";
 </script>
 
 <template>
-  <div class="absolute z-15 inset-0 pointer-events-none overflow-hidden">
+  <div class="absolute z-20 inset-0 pointer-events-none overflow-hidden">
     <template v-for="group in activeCoins" :key="group.id">
       <div
           v-for="coin in group.coins"
@@ -26,7 +26,7 @@ import {activeCoins, activeExp} from "@/scripts/actions.js";
       </div>
     </template>
   </div>
-  <div class="absolute z-15 inset-0 pointer-events-none overflow-hidden">
+  <div class="absolute z-20 inset-0 pointer-events-none overflow-hidden">
     <template v-for="group in activeExp" :key="group.id">
       <div
           v-for="exp in group.exp"

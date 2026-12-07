@@ -190,6 +190,7 @@
   "/gamePlay/img_5.png",
   "/gamePlay/jackpot_icon.webp",
   "/gamePlay/laboratory_icon.webp",
+  "/gamePlay/location.webp",
   "/gamePlay/lock.webp",
   "/gamePlay/logo_icons.webp",
   "/gamePlay/market.webp",
@@ -390,8 +391,10 @@
   "/weather/fog.webp",
   "/weather/frost.webp",
   "/weather/rain.webp",
+  "/weather/rain_icon.webp",
   "/weather/snow-cover.webp",
   "/weather/snow.webp",
   "/weather/thunder.webp",
-  "/weather/wind.webp"
+  "/weather/wind.webp",
+  "/weather/wind_icon.webp"
 ]

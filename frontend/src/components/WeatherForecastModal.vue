@@ -1,5 +1,5 @@
 <script setup>
-import {computed, watch, onBeforeUnmount} from "vue";
+import {computed, watch, onBeforeUnmount, ref} from "vue";
 import {weatherData, weatherLoading, getDayPhotos, formatTemp, currentTemp} from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
@@ -52,7 +52,6 @@ function closeModal() {
   emit("close");
 }
 
-
 function formatWind(day) {
   const speed = Number(day?.wind_speed_max ?? day?.wind_speed);
   if (!Number.isFinite(speed)) return null;
@@ -100,6 +99,37 @@ function formatDayFeelsLike(day, index = -1) {
   return Number.isFinite(val) ? formatTemp(val) : null;
 }
 
+const flippedDays = ref(new Set());
+
+function getDayKey(day, index) {
+  return day?.date || String(index);
+}
+
+function isDayFlipped(day, index) {
+  return flippedDays.value.has(getDayKey(day, index));
+}
+
+function toggleFlipDay(day, index) {
+  const key = getDayKey(day, index);
+  const next = new Set(flippedDays.value);
+  if (next.has(key)) {
+    next.delete(key);
+  } else {
+    next.add(key);
+  }
+  flippedDays.value = next;
+}
+
+function getHours12h(day) {
+  return Array.isArray(day?.hourly_12h) ? day.hourly_12h.slice(0, 13) : [];
+}
+
+function formatHourLabel(item) {
+  const startHour = Number(item?.hour);
+  if (!Number.isFinite(startHour)) return item?.label || "—";
+  const h = String(((startHour % 24) + 24) % 24).padStart(2, "0");
+  return `${h}:00`;
+}
 </script>
 
 <template>
@@ -146,8 +176,8 @@ function formatDayFeelsLike(day, index = -1) {
 
                 <span v-if="(weatherData?.locationLabel || currentTemp) && currentFeelsLike"> / </span>
                 <span v-if="currentFeelsLike">
-    {{ isRu ? `Ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
-  </span>
+                  {{ isRu ? `Ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
+                </span>
               </div>
             </div>
 
@@ -187,76 +217,193 @@ function formatDayFeelsLike(day, index = -1) {
             <div
                 v-for="(day, index) in forecastDays"
                 :key="day.date || index"
-                class="flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors duration-500"
+                class="rounded-xl border overflow-hidden cursor-pointer select-none transition-colors duration-500"
                 :class="dayCardClasses"
+                @click="toggleFlipDay(day, index)"
             >
-              <!-- День недели и дата -->
-              <div class="w-20 shrink-0 leading-tight">
-                <div class="text-xs font-bold">
-                  {{ index === 0 ? (isRu ? "Сегодня" : "Today") : day.weekdayShort }}
-                </div>
-                <div
-                    class="text-[11px] transition-colors duration-500"
-                    :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+              <!-- ЛИЦЕВАЯ СТОРОНА -->
+              <div
+                  class="relative flex items-center justify-between gap-2.5 px-3 py-2 pt-4 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  :style="{
+                    transform: isDayFlipped(day, index) ? 'rotateX(12deg) scale(0.99)' : 'rotateX(0deg) scale(1)',
+                  }"
+              >
+                <!-- Значок доступности переворота в 12-часовой вид -->
+                <span
+                    class="absolute top-1.5 right-2 text-[9px] leading-none pointer-events-none select-none font-medium"
+                    :class="isNight ? 'text-indigo-200/50' : 'text-slate-500/70'"
+                    aria-hidden="true"
                 >
-                  {{ day.shortDate }}
-                </div>
-              </div>
+                  ↻ {{ isRu ? "12ч" : "12h" }}
+                </span>
 
-              <!-- Массив фото под условия дня -->
-              <div class="flex items-center justify-center flex-wrap gap-1 min-w-0 flex-1">
-                <img
-                    v-for="(photo, pIdx) in getDayPhotos(day)"
-                    :key="photo.id || pIdx"
-                    :src="photo.src"
-                    :alt="getPhotoAlt(photo)"
-                    class="w-8 h-8 rounded-md object-cover border shrink-0"
-                    :class="isNight ? 'border-white/15 bg-white/10' : 'border-sky-900/15 bg-white/70'"
-                />
-              </div>
-
-              <!-- Ветер и осадки -->
-              <div class="text-right leading-tight shrink-0 min-w-[68px]">
-                <div
-                    class="text-xs font-mono font-bold transition-colors duration-500"
-                    :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
-                >
-                  ↑{{ formatTemp(day.temp_max) }}
-                  <span
-                      class="font-normal"
+                <!-- День недели и дата -->
+                <div class="w-20 shrink-0 leading-tight">
+                  <div class="text-xs font-bold">
+                    {{ index === 0 ? (isRu ? "Сегодня" : "Today") : day.weekdayShort }}
+                  </div>
+                  <div
+                      class="text-[11px] transition-colors duration-500"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
-    / ↓{{ formatTemp(day.temp_min) }}
-  </span>
+                    {{ day.shortDate }}
+                  </div>
                 </div>
-                <div
-                    v-if="formatDayFeelsLike(day, index)"
-                    class="text-[10px] transition-colors duration-500"
-                    :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
-                >
-                  {{ isRu ? `Ощущается как ${formatDayFeelsLike(day, index)}` : `Feels like ${formatDayFeelsLike(day, index)}` }}
+
+                <!-- Массив фото под условия дня -->
+                <div class="flex items-center justify-center flex-wrap gap-1 min-w-0 flex-1">
+                  <img
+                      v-for="(photo, pIdx) in getDayPhotos(day)"
+                      :key="photo.id || pIdx"
+                      :src="photo.src"
+                      :alt="getPhotoAlt(photo)"
+                      class="w-8 h-8 rounded-md object-cover border shrink-0"
+                      :class="isNight ? 'border-white/15 bg-white/10' : 'border-sky-900/15 bg-white/70'"
+                  />
                 </div>
+
+                <!-- Температура, ветер, осадки и влажность -->
+                <div class="text-right leading-tight shrink-0 min-w-[68px]">
+                  <div
+                      class="text-xs font-mono font-bold transition-colors duration-500"
+                      :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
+                  >
+                    ↑{{ formatTemp(day.temp_max) }}
+                    <span
+                        class="font-normal"
+                        :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                    >
+                      / ↓{{ formatTemp(day.temp_min) }}
+                    </span>
+                  </div>
+                  <div
+                      v-if="formatDayFeelsLike(day, index)"
+                      class="text-[10px] transition-colors duration-500"
+                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                  >
+                    {{ isRu ? `Ощущается как ${formatDayFeelsLike(day, index)}` : `Feels like ${formatDayFeelsLike(day, index)}` }}
+                  </div>
+                  <div
+                      class="text-[10px] flex flex-col items-end gap-0.5 mt-0.5 transition-colors duration-500"
+                      :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
+                  >
+                    <div class="flex items-center justify-end gap-2">
+                      <div v-if="formatWind(day)" class="flex gap-1 items-center">
+                        <img class="w-3" src="/weather/wind_icon.webp" alt="">
+                        <span>{{ formatWind(day) }}</span>
+                      </div>
+
+                      <div
+                          v-if="Number.isFinite(Number(day.precipitation_probability))"
+                          class="flex gap-1 items-center"
+                      >
+                        <img class="w-3" src="/weather/rain_icon.webp" alt="">
+                        <span :class="isNight ? 'text-sky-300' : 'text-sky-700 font-semibold'">
+                          {{ Math.round(Number(day.precipitation_probability)) }}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                        v-if="Number.isFinite(Number(day.humidity))"
+                        class="w-full flex gap-1 items-center justify-center"
+                        :title="isRu ? 'Влажность' : 'Humidity'"
+                    >
+                      <img class="w-3" src="/weather/humidity_icon.webp" alt="">
+                      <span>{{ Math.round(Number(day.humidity)) }}%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ПЛАВНО РАСКРЫВАЮЩАЯСЯ ПОЧАСОВАЯ ПАНЕЛЬ (НИЖНИЕ КАРТОЧКИ ПЛАВНО ОПУСКАЮТСЯ) -->
+              <div
+                  class="transition-all duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
+                  :style="{
+                    maxHeight: isDayFlipped(day, index) ? '220px' : '0px',
+                    opacity: isDayFlipped(day, index) ? 1 : 0,
+                  }"
+              >
                 <div
-                    class="text-[10px] flex items-center justify-end gap-1.5 mt-0.5 transition-colors duration-500"
-                    :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
+                    class="px-2.5 pb-2.5 pt-2 border-t flex flex-col gap-1.5"
+                    :class="isNight ? 'border-white/10' : 'border-sky-900/10'"
                 >
-                  <div v-if="formatWind(day)" class="flex gap-1  items-center">
-                    <img class="w-3" src="/weather/wind_icon.webp" alt="">
-                    <span>{{ formatWind(day) }}</span>
+                  <div class="flex items-center justify-between text-[10px] leading-none">
+                    <span class="font-bold">
+                      {{ index === 0 ? (isRu ? "Сегодня · 12ч + 1" : "Today · 12h + 1") : `${day.weekdayShort} ${day.shortDate} · 12ч + 1` }}
+                    </span>
+                    <span :class="isNight ? 'text-indigo-200/60' : 'text-slate-500'">
+                      {{ isRu ? "Свернуть ↺" : "Collapse ↺" }}
+                    </span>
                   </div>
 
                   <div
-                      v-if="Number.isFinite(Number(day.precipitation_probability)) && Number(day.precipitation_probability) > 0"
-                      class="flex gap-1  items-center">
-                    <img class="w-3" src="/weather/rain_icon.webp" alt="">
-                    <span
-
-                        :class="isNight ? 'text-sky-300' : 'text-sky-700 font-semibold'"
+                      v-if="getHours12h(day).length > 0"
+                      class="flex items-stretch gap-1.5 overflow-x-auto pb-1"
+                      @click.stop
+                  >
+                    <div
+                        v-for="(h, hIdx) in getHours12h(day)"
+                        :key="`${day.date}-${h.hour}-${hIdx}`"
+                        class="w-[74px] shrink-0 rounded-lg px-1.5 py-1.5 flex flex-col items-center gap-1 text-[10px] font-mono leading-tight"
+                        :class="isNight ? 'bg-white/[0.05]' : 'bg-white/65'"
                     >
-                    {{ Math.round(Number(day.precipitation_probability)) }}%
-                  </span>
+                      <!-- Час -->
+                      <div
+                          class="text-[10px] font-sans font-bold"
+                          :class="isNight ? 'text-indigo-100' : 'text-slate-800'"
+                      >
+                        {{ formatHourLabel(h) }}
+                      </div>
+
+                      <!-- Ветер -->
+                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                        <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
+                          <img class="w-2.5 h-2.5" src="/weather/wind_icon.webp" alt="">
+                          <span>{{ isRu ? "Ветер" : "Wind" }}</span>
+                        </div>
+                        <div class="font-bold text-[10px]">
+                          {{ Number.isFinite(Number(h.wind)) ? `${Math.round(Number(h.wind))}${isRu ? " км/ч" : ""}` : "—" }}
+                        </div>
+                      </div>
+
+                      <!-- Осадки -->
+                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                        <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
+                          <img class="w-2.5 h-2.5" src="/weather/rain_icon.webp" alt="">
+                          <span>{{ isRu ? "Осадки" : "Rain" }}</span>
+                        </div>
+                        <div
+                            class="font-bold text-[10px]"
+                            :class="isNight ? 'text-sky-300' : 'text-sky-700'"
+                        >
+                          {{ Number.isFinite(Number(h.precip)) ? `${Math.round(Number(h.precip))}%` : "—" }}
+                        </div>
+                      </div>
+
+                      <!-- Влажность -->
+                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                        <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
+                          <img class="w-2.5 h-2.5" src="/weather/humidity_icon.webp" alt="">
+                          <span>{{ isRu ? "Влажн." : "Humid." }}</span>
+                        </div>
+                        <div
+                            class="font-bold text-[10px]"
+                            :class="isNight ? 'text-indigo-200' : 'text-indigo-700'"
+                        >
+                          {{ Number.isFinite(Number(h.humidity)) ? `${Math.round(Number(h.humidity))}%` : "—" }}
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
+                  <div
+                      v-else
+                      class="py-3 text-center text-[10px]"
+                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                  >
+                    {{ isRu ? "Нет почасовых данных за 12ч + 1" : "No 12h + 1 hourly data" }}
+                  </div>
                 </div>
               </div>
             </div>

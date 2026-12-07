@@ -347,9 +347,10 @@ export function handleMove(event, itemType, Item) {
                         localStorage.setItem('pet_colorFoam', Item.color)
                     }
 
-                    nextTutorialStep()
+
                     if (Item?.id) {
                         removeFromCart(Item.id)
+                        nextTutorialStep()
                     }
                 }
             }
@@ -389,7 +390,6 @@ export function handleEnd(itemType, Item) {
             localStorage.setItem('pet_colorFoam', Item.color)
         }
 
-        nextTutorialStep()
         if (Item?.id) {
             removeFromCart(Item.id)
         }

@@ -111,7 +111,7 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
     >
       <div v-if="gameData.level<=1">
         <div
-
+            id="tutorial-header"
             class="absolute  top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-5  overflow-hidden flex items-center justify-center shadow-md bg-white/10 backdrop-blur-md w-70 py-1 rounded-xl border border-white/10"
 
         >

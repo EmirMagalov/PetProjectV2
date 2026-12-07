@@ -13,7 +13,7 @@ function updateTargetRect() {
 
   // Теперь для каждого шага можно передавать и строки, и массивы селекторов!
   const selectorsMap = {
-    1: '#tutorial-pet',
+    1: ['#tutorial-pet','#tutorial-header'],
     2: '#tutorial-fridge',
     3: ['#tutorial-food','#tutorial-pet'],
     4: '#tutorial-pet',

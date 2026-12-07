@@ -532,8 +532,8 @@ async function requestOpenMeteo(lat, lon) {
             latitude: gridLat,
             longitude: gridLon,
             current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
-            hourly: "precipitation_probability",
-            daily: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
+            hourly: "precipitation_probability,wind_speed_10m,relative_humidity_2m",
+            daily: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,relative_humidity_2m_max,relative_humidity_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
             forecast_days: 10,
             timezone: "auto",
         },
@@ -547,6 +547,9 @@ async function requestOpenMeteo(lat, lon) {
     let precipProb = null;
     const times = raw?.hourly?.time;
     const probs = raw?.hourly?.precipitation_probability;
+    const hourlyWind = raw?.hourly?.wind_speed_10m;
+    const hourlyHumidity = raw?.hourly?.relative_humidity_2m;
+
     if (Array.isArray(times) && Array.isArray(probs) && times.length === probs.length) {
         const currentHourPrefix = (current.time || "").slice(0, 13);
         const idx = currentHourPrefix
@@ -554,7 +557,24 @@ async function requestOpenMeteo(lat, lon) {
             : -1;
         precipProb = idx >= 0 ? (probs[idx] ?? null) : (probs[0] ?? null);
     }
-
+    const hourlyByDay = new Map();
+    if (Array.isArray(times)) {
+        times.forEach((isoTime, hIdx) => {
+            if (typeof isoTime !== "string" || isoTime.length < 16) return;
+            const dayKey = isoTime.slice(0, 10);
+            const hourNum = Number(isoTime.slice(11, 13));
+            if (!hourlyByDay.has(dayKey)) {
+                hourlyByDay.set(dayKey, []);
+            }
+            hourlyByDay.get(dayKey).push({
+                hour: hourNum,
+                label: `${String(hourNum).padStart(2, "0")}:00`,
+                wind: Number.isFinite(Number(hourlyWind?.[hIdx])) ? Number(hourlyWind[hIdx]) : null,
+                precip: Number.isFinite(Number(probs?.[hIdx])) ? Number(probs[hIdx]) : null,
+                humidity: Number.isFinite(Number(hourlyHumidity?.[hIdx])) ? Number(hourlyHumidity[hIdx]) : null,
+            });
+        });
+    }
     // Прогноз на 10 дней
     const dailyRaw = raw?.daily || {};
     const dailyTimes = Array.isArray(dailyRaw.time) ? dailyRaw.time : [];
@@ -567,6 +587,33 @@ async function requestOpenMeteo(lat, lon) {
         const snowDepth = dailyRaw.snow_depth_max?.[i] ?? 0;
         const appTempMax = dailyRaw.apparent_temperature_max?.[i] ?? null;
         const appTempMin = dailyRaw.apparent_temperature_min?.[i] ?? null;
+        const humidityMax = dailyRaw.relative_humidity_2m_max?.[i] ?? null;
+        const humidityMin = dailyRaw.relative_humidity_2m_min?.[i] ?? null;
+        const humidity =
+            Number.isFinite(Number(humidityMax)) && Number.isFinite(Number(humidityMin))
+                ? Math.round((Number(humidityMax) + Number(humidityMin)) / 2)
+                : (humidityMax ?? humidityMin ?? null);
+        const dayHoursAll = hourlyByDay.get(dateStr) || [];
+// Для "Сегодня" берём следующие 12 часов от текущего часа, для остальных дней — окно 06:00–17:00 (12 часов)
+        const currentHour = Number((current.time || "").slice(11, 13));
+        const sliceLength = 13; // 12 часов + 1 конечный час (например, с 03:00 до 15:00)
+        let slice12h;
+        if (i === 0 && Number.isFinite(currentHour)) {
+            const startIdx = Math.max(0, dayHoursAll.findIndex((h) => h.hour >= currentHour));
+            slice12h = dayHoursAll.slice(startIdx, startIdx + sliceLength);
+            if (slice12h.length < sliceLength && dailyTimes[1]) {
+                const nextDayHours = hourlyByDay.get(dailyTimes[1]) || [];
+                slice12h = [...slice12h, ...nextDayHours.slice(0, sliceLength - slice12h.length)];
+            }
+        } else {
+            const dayStart = dayHoursAll.findIndex((h) => h.hour >= 6);
+            const fromIdx = dayStart >= 0 ? dayStart : 0;
+            slice12h = dayHoursAll.slice(fromIdx, fromIdx + sliceLength);
+            if (slice12h.length < sliceLength && dailyTimes[i + 1]) {
+                const nextDayHours = hourlyByDay.get(dailyTimes[i + 1]) || [];
+                slice12h = [...slice12h, ...nextDayHours.slice(0, sliceLength - slice12h.length)];
+            }
+        }
         return {
             date: dateStr, // "YYYY-MM-DD"
             weather_code: code,
@@ -584,6 +631,10 @@ async function requestOpenMeteo(lat, lon) {
             precipitation_probability: dailyRaw.precipitation_probability_max?.[i] ?? null,
             wind_speed_max: windMax,
             wind_direction: windDir,
+            humidity,
+            humidity_max: humidityMax,
+            humidity_min: humidityMin,
+            hourly_12h: slice12h,
 
         };
     });
