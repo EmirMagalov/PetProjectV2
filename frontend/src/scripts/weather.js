@@ -596,22 +596,22 @@ async function requestOpenMeteo(lat, lon) {
         const dayHoursAll = hourlyByDay.get(dateStr) || [];
 // Для "Сегодня" берём следующие 12 часов от текущего часа, для остальных дней — окно 06:00–17:00 (12 часов)
         const currentHour = Number((current.time || "").slice(11, 13));
-        const sliceLength = 13; // 12 часов + 1 конечный час (например, с 03:00 до 15:00)
-        let slice12h;
+        const sliceLength = 24;
+        let slice24h;
         if (i === 0 && Number.isFinite(currentHour)) {
             const startIdx = Math.max(0, dayHoursAll.findIndex((h) => h.hour >= currentHour));
-            slice12h = dayHoursAll.slice(startIdx, startIdx + sliceLength);
-            if (slice12h.length < sliceLength && dailyTimes[1]) {
+            slice24h = dayHoursAll.slice(startIdx, startIdx + sliceLength);
+            if (slice24h.length < sliceLength && dailyTimes[1]) {
                 const nextDayHours = hourlyByDay.get(dailyTimes[1]) || [];
-                slice12h = [...slice12h, ...nextDayHours.slice(0, sliceLength - slice12h.length)];
+                slice24h = [...slice24h, ...nextDayHours.slice(0, sliceLength - slice24h.length)];
             }
         } else {
             const dayStart = dayHoursAll.findIndex((h) => h.hour >= 6);
             const fromIdx = dayStart >= 0 ? dayStart : 0;
-            slice12h = dayHoursAll.slice(fromIdx, fromIdx + sliceLength);
-            if (slice12h.length < sliceLength && dailyTimes[i + 1]) {
+            slice24h = dayHoursAll.slice(fromIdx, fromIdx + sliceLength);
+            if (slice24h.length < sliceLength && dailyTimes[i + 1]) {
                 const nextDayHours = hourlyByDay.get(dailyTimes[i + 1]) || [];
-                slice12h = [...slice12h, ...nextDayHours.slice(0, sliceLength - slice12h.length)];
+                slice24h = [...slice24h, ...nextDayHours.slice(0, sliceLength - slice24h.length)];
             }
         }
         return {
@@ -634,7 +634,7 @@ async function requestOpenMeteo(lat, lon) {
             humidity,
             humidity_max: humidityMax,
             humidity_min: humidityMin,
-            hourly_12h: slice12h,
+            hourly_12h: slice24h,
 
         };
     });

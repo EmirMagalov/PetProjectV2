@@ -61,6 +61,21 @@ function getCardWind(day, index = -1) {
   return `${Math.round(speed)} ${isRu.value ? "км/ч" : "km/h"}`;
 }
 
+function getMaxWind(day) {
+  let maxVal = Number(day?.wind_speed_max);
+  if (!Number.isFinite(maxVal)) {
+    const hours = getHours24h(day);
+    const speeds = hours
+        .map((h) => Number(h?.wind))
+        .filter((v) => Number.isFinite(v));
+    if (speeds.length > 0) {
+      maxVal = Math.max(...speeds);
+    }
+  }
+  if (!Number.isFinite(maxVal)) return null;
+  return `${Math.round(maxVal)} ${isRu.value ? "км/ч" : "km/h"}`;
+}
+
 function getCardPrecip(day, index = -1) {
   const w = weatherData.value;
   const precip = index === 0
@@ -139,8 +154,13 @@ function toggleFlipDay(day, index) {
   flippedDays.value = next;
 }
 
-function getHours12h(day) {
-  return Array.isArray(day?.hourly_12h) ? day.hourly_12h.slice(0, 13) : [];
+function getHours24h(day) {
+  const list = Array.isArray(day?.hourly_24h)
+      ? day.hourly_24h
+      : Array.isArray(day?.hourly_12h)
+          ? day.hourly_12h
+          : [];
+  return list.slice(0, 24);
 }
 
 function formatHourLabel(item) {
@@ -247,7 +267,7 @@ function formatHourLabel(item) {
                     transform: isDayFlipped(day, index) ? 'rotateX(12deg) scale(0.99)' : 'rotateX(0deg) scale(1)',
                   }"
               >
-                <!-- Значок доступности переворота в 12-часовой вид -->
+                <!-- Значок доступности раскрытия в 24-часовой вид -->
                 <span
                     class="absolute top-1.5 left-2 text-[12px] leading-none pointer-events-none select-none font-medium"
                     :class="isNight ? 'text-indigo-200/50' : 'text-slate-500/70'"
@@ -335,7 +355,7 @@ function formatHourLabel(item) {
                 </div>
               </div>
 
-              <!-- ПЛАВНО РАСКРЫВАЮЩАЯСЯ ПОЧАСОВАЯ ПАНЕЛЬ (НИЖНИЕ КАРТОЧКИ ПЛАВНО ОПУСКАЮТСЯ) -->
+              <!-- ПЛАВНО РАСКРЫВАЮЩАЯСЯ ПОЧАСОВАЯ ПАНЕЛЬ НА 24 ЧАСА -->
               <div
                   class="transition-all duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden"
                   :style="{
@@ -348,18 +368,21 @@ function formatHourLabel(item) {
                     :class="isNight ? 'border-white/10' : 'border-sky-900/10'"
                 >
                   <div class="flex items-center justify-between text-[10px] leading-none">
-<!--                    <span class="font-bold">-->
-<!--                      {{ index === 0 ? (isRu ? "Сегодня" : "Today") : `${day.weekdayShort} ${day.shortDate}` }}-->
-<!--                    </span>-->
+                    <span v-if="getMaxWind(day)" class="font-bold flex items-center gap-1">
+                      <img class="w-3 h-3" src="/weather/wind_icon.webp" alt="">
+                      <span>
+                        {{ isRu ? `Макс. ветер: ${getMaxWind(day)}` : `Max wind: ${getMaxWind(day)}` }}
+                      </span>
+                    </span>
                   </div>
 
                   <div
-                      v-if="getHours12h(day).length > 0"
+                      v-if="getHours24h(day).length > 0"
                       class="flex items-stretch gap-1.5 overflow-x-auto pb-1"
                       @click.stop
                   >
                     <div
-                        v-for="(h, hIdx) in getHours12h(day)"
+                        v-for="(h, hIdx) in getHours24h(day)"
                         :key="`${day.date}-${h.hour}-${hIdx}`"
                         class="w-[74px] shrink-0 rounded-lg px-1.5 py-1.5 flex flex-col items-center gap-1 text-[10px] font-mono leading-tight"
                         :class="isNight ? 'bg-white/[0.05]' : 'bg-white/65'"
@@ -418,7 +441,7 @@ function formatHourLabel(item) {
                       class="py-3 text-center text-[10px]"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
-                    {{ isRu ? "Нет почасовых данных за 12ч" : "No 12h hourly data" }}
+                    {{ isRu ? "Нет почасовых данных за 24ч" : "No 24h hourly data" }}
                   </div>
                 </div>
               </div>
@@ -429,3 +452,4 @@ function formatHourLabel(item) {
     </Transition>
   </Teleport>
 </template>
+```[cite: 7, 10]
