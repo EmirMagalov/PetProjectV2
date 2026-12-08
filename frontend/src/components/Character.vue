@@ -30,6 +30,7 @@ import { addExp } from "@/scripts/level.js";
 import { computed, onUnmounted, ref, watch } from "vue";
 import Brow from "@/components/Decorations/Brow.vue";
 import {currentClothesItem} from "@/scripts/basket.js";
+import PetStinky from "@/components/PetStinky.vue";
 
 const isFlips = ref(false);
 const isEggShaking = ref(false);
@@ -116,7 +117,7 @@ function getEggsAsset() {
   <!-- Персонаж (исходный контейнер w-45 h-45, ничего не сжимается) -->
   <div
       v-if="gameData.level > 1"
-      class="absolute flex justify-center items-center w-45 h-45 pointer-events-none"
+      class="absolute flex  justify-center items-center w-45 h-45 pointer-events-none"
       :class="[isPopping ? 'animate-pop' : '']"
   >
     <!-- Точечная кликабельная зона поверх персонажа -->
@@ -250,6 +251,7 @@ function getEggsAsset() {
         class="absolute w-45 pointer-events-none"
         alt=""
     />
+    <PetStinky/>
   </div>
 
   <!-- Яйцо -->
@@ -264,6 +266,7 @@ function getEggsAsset() {
   >
     <img :src="getEggsAsset()" alt="Egg" class="pointer-events-none" />
   </div>
+
 </template>
 
 <style scoped>

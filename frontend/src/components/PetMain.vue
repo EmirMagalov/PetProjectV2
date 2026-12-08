@@ -4,7 +4,6 @@ import PetFoam from "@/components/PetFoam.vue";
 import PetShower from "@/components/PetShower.vue";
 import {ref, onMounted, onUnmounted, watch, computed} from "vue"
 import PetHeaderMenu from "@/components/PetHeaderMenu.vue";
-import PetStinky from "@/components/PetStinky.vue";
 import Status from "@/components/Status.vue";
 import {initGameData} from "@/scripts/api.js";
 import Poop from "@/components/Poop.vue";
@@ -16,7 +15,7 @@ import i18n from "@/scripts/locales/i18n.js";
 import {
   gameData, blink, statusShower, statusFoam,
   location, tutorialStep, activeStatus, colorFoam, isTutorialCompleted,
-  showStatus, scale, isShopOpen
+  showStatus, scale, isShopOpen, isForecastOpen
 } from "@/scripts/useGameStore.js";
 import {
   addCoin, comboClicks,
@@ -51,6 +50,7 @@ import {
 import WindyLeaves from "@/components/Decorations/WindyLeaves.vue";
 import WetherData from "@/components/WetherData.vue";
 import WeatherForecastModal from "@/components/WeatherForecastModal.vue";
+import Thermostat from "@/components/Decorations/Thermostat.vue";
 
 let blinkInterval = null
 let lookInterval = null
@@ -58,7 +58,6 @@ let isDragging = false
 
 
 const isLoading = ref(true);
-const isForecastOpen = ref(false);
 // === Адаптивное масштабирование под разные мобильные устройства ===
 
 const BASE_WIDTH = 320
@@ -691,31 +690,7 @@ const seasonBgSrc = computed(() => {
               >
                 {{ currentTime }}
               </div>
-              <div
-                  v-show="currentTemp"
-                  v-if="location === 'home' || location === 'food'"
-                  @click.stop="isForecastOpen = true"
-                  class="absolute right-13 top-28 z-15 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
-                  :class="{ 'drop-shadow-[0_0_8px_rgba(74,222,128,0.95)] brightness-125': gameData.sleep }"
-              >
-                <div
-                    class="w-15 h-10  rounded-[3px] border-4 border-b-8 border-white p-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.45),0_0_8px_rgba(74,222,128,0.55)] flex flex-col items-center justify-center leading-none select-none overflow-hidden"
-                >
-                  <div
-                      class="w-full h-full rounded-[2px] bg-emerald-400 border border-emerald-500/60 font-bold shadow-[inset_0_0_8px_rgba(255,255,255,0.65),0_0_14px_rgba(74,222,128,0.9)] flex items-center justify-center text-[13px] font-mono text-neutral-950 overflow-hidden whitespace-nowrap"
-                  >
-                    {{
-                      currentTemp
-                    }}
-                  </div>
-                  <div
-                      class="absolute -bottom-1 left-1/2 -translate-1/2 w-2 h-2 rounded-full  animate-pulse   flex items-center justify-center leading-none pointer-events-none"
-                      aria-hidden="true"
-                  >
-                    <img src="/gamePlay/power_button_icon.webp" alt="">
-                  </div>
-                </div>
-              </div>
+              <Thermostat/>
 
 
 
@@ -808,7 +783,7 @@ const seasonBgSrc = computed(() => {
                   </Transition>
 
 
-                  <PetStinky/>
+
                   <PetFoam :status-foam="statusFoam" :status-shower="statusShower" :bg-color="colorFoam"/>
 
                   <PetShower :status-shower="statusShower" :x="showerX" :y="showerY"/>

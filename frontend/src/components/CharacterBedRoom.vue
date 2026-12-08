@@ -18,6 +18,7 @@ import {ref} from "vue";
 import Cloud from "@/components/Cloud.vue";
 import PetHeadwear from "@/components/PetHeadwear.vue";
 import Brow from "@/components/Decorations/Brow.vue";
+import PetStinky from "@/components/PetStinky.vue";
 
 
 const isFlips = ref(false)
@@ -192,7 +193,7 @@ function getEggsAsset() {
     <!--                  <img :src="getTailAsset(gameData.level)" class=" w-45 pointer-events-none" alt="">-->
 
     <Brow/>
-
+    <PetStinky />
   </div>
   <!-- Яйцо: сальто всегда доигрывает до конца, тряска останавливается при отпускании -->
   <div
@@ -208,6 +209,7 @@ function getEggsAsset() {
   >
     <img :src="getEggsAsset()" alt="Egg" class="pointer-events-none">
   </div>
+
 </template>
 
 <style scoped>

@@ -33,7 +33,7 @@ export const isGameInitialized = ref(false)
 export const fruitStreak = ref(
     Number(localStorage.getItem('pet_fruitStreak')) || 0
 )
-
+export const isForecastOpen = ref(false);
 export const showStatsModal = ref(false);
 export const showMoodModal = ref(false);
 export const statusFoam = ref(localStorage.getItem('pet_statusFoam') === 'true')
