@@ -416,7 +416,7 @@ function getSlotHumidity(item, dayIndex, hourIndex) {
                   <div
                       v-if="formatDayFeelsLike(day, index)"
                       v-show="index === 0"
-                      class="text-[5px] transition-colors duration-500"
+                      class="text-[10px] transition-colors duration-500"
                       :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
                     {{
