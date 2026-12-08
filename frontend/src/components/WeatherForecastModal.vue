@@ -179,6 +179,55 @@ function formatHourLabel(item) {
   const h = String(((startHour % 24) + 24) % 24).padStart(2, "0");
   return `${h}:00`;
 }
+
+function isCurrentSlot(dayIndex, hourIndex) {
+  return dayIndex === 0 && hourIndex === 0;
+}
+
+function getSlotHourLabel(item, dayIndex, hourIndex) {
+  if (isCurrentSlot(dayIndex, hourIndex)) {
+    return isRu.value ? "Сейчас" : "Now";
+  }
+  return formatHourLabel(item);
+}
+
+function getSlotTemp(item, dayIndex, hourIndex) {
+  if (isCurrentSlot(dayIndex, hourIndex) && currentTemp.value) {
+    return currentTemp.value;
+  }
+  return Number.isFinite(Number(item?.temp)) ? formatTemp(item.temp) : "—";
+}
+
+function getSlotWind(item, dayIndex, hourIndex) {
+  if (isCurrentSlot(dayIndex, hourIndex)) {
+    const nowWind = Number(weatherData.value?.wind_speed);
+    if (Number.isFinite(nowWind)) {
+      return formatWindSpeed(nowWind, isRu.value) ?? "—";
+    }
+  }
+  return formatWindSpeed(item?.wind, isRu.value) ?? "—";
+}
+
+function getSlotPrecip(item, dayIndex, hourIndex) {
+  if (isCurrentSlot(dayIndex, hourIndex)) {
+    const nowPrecip = Number(weatherData.value?.precipitation_probability);
+    if (Number.isFinite(nowPrecip)) {
+      return `${Math.round(nowPrecip)}%`;
+    }
+  }
+  return Number.isFinite(Number(item?.precip)) ? `${Math.round(Number(item.precip))}%` : "—";
+}
+
+function getSlotHumidity(item, dayIndex, hourIndex) {
+  if (isCurrentSlot(dayIndex, hourIndex)) {
+    const nowHumidity = Number(weatherData.value?.humidity);
+    if (Number.isFinite(nowHumidity)) {
+      return `${Math.round(nowHumidity)}%`;
+    }
+  }
+  return Number.isFinite(Number(item?.humidity)) ? `${Math.round(Number(item.humidity))}%` : "—";
+}
+
 </script>
 
 <template>
@@ -213,7 +262,7 @@ function formatHourLabel(item) {
               </h2>
               <div
                   v-if="weatherData?.locationLabel || currentTemp || currentFeelsLike"
-                  class="text-[14px] truncate transition-colors duration-500"
+                  class="text-[12px] truncate transition-colors duration-500"
                   :class="isNight ? 'text-indigo-200/70' : 'text-sky-900/70'"
               >
                 <div class="flex items-center gap-1 ">
@@ -230,7 +279,39 @@ function formatHourLabel(item) {
               </div>
             </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex flex-col items-end gap-1.5 shrink-0">
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                    type="button"
+                    class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+                    :class="
+                    isNight
+                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+                  "
+                    :disabled="weatherLoading"
+                    :title="isRu ? 'Обновить погоду' : 'Refresh weather'"
+                    :aria-label="isRu ? 'Обновить погоду' : 'Refresh weather'"
+                    @click="handleRefreshWeather"
+                >
+                  <span :class="weatherLoading ? 'animate-spin inline-block' : ''">↻</span>
+                </button>
+
+                <button
+                    type="button"
+                    class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer"
+                    :class="
+                    isNight
+                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
+                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
+                  "
+                    :aria-label="isRu ? 'Закрыть' : 'Close'"
+                    @click="closeModal"
+                >
+                  ✕
+                </button>
+              </div>
               <div class="flex items-center gap-1 shrink-0">
                 <button
                     type="button"
@@ -258,35 +339,6 @@ function formatHourLabel(item) {
                   {{ windUnit === "kmh" ? (isRu ? "км/ч" : "km/h") : (isRu ? "м/с" : "m/s") }}
                 </button>
               </div>
-              <button
-                  type="button"
-                  class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer disabled:opacity-50"
-                  :class="
-                    isNight
-                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
-                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
-                  "
-                  :disabled="weatherLoading"
-                  :title="isRu ? 'Обновить погоду' : 'Refresh weather'"
-                  :aria-label="isRu ? 'Обновить погоду' : 'Refresh weather'"
-                  @click="handleRefreshWeather"
-              >
-                <span :class="weatherLoading ? 'animate-spin inline-block' : ''">↻</span>
-              </button>
-
-              <button
-                  type="button"
-                  class="w-7 h-7 rounded-lg active:scale-95 flex items-center justify-center transition cursor-pointer"
-                  :class="
-                    isNight
-                      ? 'bg-white/10 hover:bg-white/20 text-neutral-200'
-                      : 'bg-sky-900/10 hover:bg-sky-900/20 text-slate-800'
-                  "
-                  :aria-label="isRu ? 'Закрыть' : 'Close'"
-                  @click="closeModal"
-              >
-                ✕
-              </button>
 
             </div>
           </div>
@@ -359,9 +411,21 @@ function formatHourLabel(item) {
 
                 <!-- Температура, ветер, осадки и влажность -->
                 <div class="text-right leading-tight shrink-0 min-w-[68px]">
+                  <span v-show="index === 0" class="flex justify-center font-mono"
+                        :class="isNight ? 'text-emerald-300' : 'text-emerald-700'">{{ currentTemp }}</span>
                   <div
-                      class="text-xs font-mono font-bold transition-colors duration-500"
-                      :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
+                      v-if="formatDayFeelsLike(day, index)"
+                      v-show="index === 0"
+                      class="text-[5px] transition-colors duration-500"
+                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
+                  >
+                    {{
+                      isRu ? `Ощущается как ${formatDayFeelsLike(day, index)}` : `Feels like ${formatDayFeelsLike(day, index)}`
+                    }}
+                  </div>
+                  <div
+                      class="text-[11px] font-mono font-bold transition-colors duration-500"
+                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
                   >
                     ↑{{ formatTemp(day.temp_max) }}
                     <span
@@ -371,15 +435,9 @@ function formatHourLabel(item) {
                       / ↓{{ formatTemp(day.temp_min) }}
                     </span>
                   </div>
+
                   <div
-                      v-if="formatDayFeelsLike(day, index)"
-                      class="text-[10px] transition-colors duration-500"
-                      :class="isNight ? 'text-indigo-200/65' : 'text-slate-600'"
-                  >
-                    {{ isRu ? `Ощущается как ${formatDayFeelsLike(day, index)}` : `Feels like ${formatDayFeelsLike(day, index)}` }}
-                  </div>
-                  <div
-                      class="text-[10px] flex flex-col items-end gap-0.5 mt-0.5 transition-colors duration-500"
+                      class="text-[10px] font-mono  flex flex-col items-end gap-0.5 mt-0.5 transition-colors duration-500"
                       :class="isNight ? 'text-indigo-200/75' : 'text-slate-700'"
                   >
                     <div class="flex items-center justify-end gap-2">
@@ -448,11 +506,12 @@ function formatHourLabel(item) {
                           class="text-[10px] font-sans font-bold"
                           :class="isNight ? 'text-indigo-100' : 'text-slate-800'"
                       >
-                        {{ formatHourLabel(h) }}
+                        {{ getSlotHourLabel(h, index, hIdx) }}
                       </div>
 
-                      <!-- Температура (первой над ветром) -->
-                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                      <!-- Температура -->
+                      <div class="w-full flex flex-col items-center border-t pt-1"
+                           :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
                         <div class="text-[8.5px] opacity-75">
                           {{ isRu ? "Темп." : "Temp." }}
                         </div>
@@ -460,23 +519,25 @@ function formatHourLabel(item) {
                             class="font-bold text-[10px]"
                             :class="isNight ? 'text-emerald-300' : 'text-emerald-700'"
                         >
-                          {{ Number.isFinite(Number(h.temp)) ? formatTemp(h.temp) : "—" }}
+                          {{ getSlotTemp(h, index, hIdx) }}
                         </div>
                       </div>
 
                       <!-- Ветер -->
-                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                      <div class="w-full flex flex-col items-center border-t pt-1"
+                           :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
                         <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
                           <img class="w-2.5 h-2.5" src="/weather/wind_icon.webp" alt="">
                           <span>{{ isRu ? "Ветер" : "Wind" }}</span>
                         </div>
                         <div class="font-bold text-[10px]">
-                          {{ formatWindSpeed(h.wind, isRu) ?? "—" }}
+                          {{ getSlotWind(h, index, hIdx) }}
                         </div>
                       </div>
 
                       <!-- Осадки -->
-                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                      <div class="w-full flex flex-col items-center border-t pt-1"
+                           :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
                         <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
                           <img class="w-2.5 h-2.5" src="/weather/rain_icon.webp" alt="">
                           <span>{{ isRu ? "Осадки" : "Rain" }}</span>
@@ -485,12 +546,13 @@ function formatHourLabel(item) {
                             class="font-bold text-[10px]"
                             :class="isNight ? 'text-sky-300' : 'text-sky-700'"
                         >
-                          {{ Number.isFinite(Number(h.precip)) ? `${Math.round(Number(h.precip))}%` : "—" }}
+                          {{ getSlotPrecip(h, index, hIdx) }}
                         </div>
                       </div>
 
                       <!-- Влажность -->
-                      <div class="w-full flex flex-col items-center border-t pt-1" :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
+                      <div class="w-full flex flex-col items-center border-t pt-1"
+                           :class="isNight ? 'border-white/10' : 'border-sky-900/10'">
                         <div class="flex items-center gap-0.5 text-[8.5px] opacity-75">
                           <img class="w-2.5 h-2.5" src="/weather/humidity_icon.webp" alt="">
                           <span>{{ isRu ? "Влажн." : "Humid." }}</span>
@@ -499,7 +561,7 @@ function formatHourLabel(item) {
                             class="font-bold text-[10px]"
                             :class="isNight ? 'text-indigo-200' : 'text-indigo-700'"
                         >
-                          {{ Number.isFinite(Number(h.humidity)) ? `${Math.round(Number(h.humidity))}%` : "—" }}
+                          {{ getSlotHumidity(h, index, hIdx) }}
                         </div>
                       </div>
                     </div>

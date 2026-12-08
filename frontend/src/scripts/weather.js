@@ -1017,8 +1017,8 @@ export function formatWindSpeed(val, isRu = true) {
     const num = Number(val);
     if (!Number.isFinite(num)) return null;
     if (windUnit.value === "ms") {
-        const ms = num / 3.6;
-        return `${ms.toFixed(1).replace(/\.0$/, "")} ${isRu ? "м/с" : "m/s"}`;
+        const ms = Math.round(num / 3.6);
+        return `${ms} ${isRu ? "м/с" : "m/s"}`;
     }
     return `${Math.round(num)} ${isRu ? "км/ч" : "km/h"}`;
 }
