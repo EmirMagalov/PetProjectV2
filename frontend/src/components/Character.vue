@@ -22,9 +22,9 @@ import { batheStatus, isHovered } from "@/scripts/dragAndDrop.js";
 import {
   addCoin,
   comboClicks,
-  comboMultiplier,
+  comboMultiplier, isCombo5Over,
   isComboAnimating,
-  pupilOffset,
+  pupilOffset, spawnHeart,
 } from "@/scripts/actions.js";
 import { addExp } from "@/scripts/level.js";
 import { computed, onUnmounted, ref, watch } from "vue";
@@ -77,7 +77,9 @@ function handleCharacterClick() {
   }, 400);
 
   triggerPop();
-  isComboAnimating.value = true;
+  spawnHeart()
+  if(!isCombo5Over.value)isComboAnimating.value = true;
+
   if (gameData.level > 1) {
     comboClicks.value++;
   }
@@ -131,6 +133,15 @@ function getEggsAsset() {
     <PetClothes />
 
     <div ref="dropZoneRef" class="absolute w-45 h-45 pointer-events-none">
+      <div
+          v-if="isCombo5Over"
+          class="steam-container absolute top-15 left-1/2 -translate-x-1/2 w-24 h-16 z-25 pointer-events-none select-none"
+          aria-hidden="true"
+      >
+        <span class="steam-puff steam-puff-1"></span>
+        <span class="steam-puff steam-puff-2"></span>
+        <span class="steam-puff steam-puff-3"></span>
+      </div>
       <!-- Худое тело -->
       <img
           :src="`${characterPath}/main_body.webp?v=${APP_VERSION}`"
@@ -188,7 +199,7 @@ function getEggsAsset() {
     />
 
     <img
-        v-show="gameData.sick"
+        v-show="gameData.sick || isCombo5Over"
         :src="`${characterPath}/drunk.webp?v=${APP_VERSION}`"
         class="absolute z-6 w-45 pointer-events-none"
         alt=""
@@ -270,6 +281,94 @@ function getEggsAsset() {
 </template>
 
 <style scoped>
+
+.steam-puff {
+  position: absolute;
+  bottom: 4px;
+  border-radius: 9999px;
+  background: radial-gradient(
+      circle at 45% 45%,
+      rgba(255, 255, 255, 0.95),
+      rgba(224, 242, 254, 0.65) 55%,
+      rgba(255, 255, 255, 0) 100%
+  );
+  filter: blur(2px) drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.steam-puff-1 {
+  left: 22%;
+  width: 16px;
+  height: 22px;
+  animation: steamRiseLeft 1.7s ease-out infinite;
+}
+
+.steam-puff-2 {
+  left: 44%;
+  width: 18px;
+  height: 26px;
+  animation: steamRiseCenter 2s ease-out 0.6s infinite;
+}
+
+.steam-puff-3 {
+  left: 64%;
+  width: 15px;
+  height: 20px;
+  animation: steamRiseRight 1.6s ease-out 1.1s infinite;
+}
+
+@keyframes steamRiseLeft {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-6px, -22px) scale(1.35);
+  }
+}
+
+@keyframes steamRiseCenter {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.75);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -26px) scale(1.45);
+  }
+}
+
+@keyframes steamRiseRight {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.7);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -20px) scale(1.3);
+  }
+}
+
 @keyframes pulse {
   0%, 100% {
     transform: scale(1) translateY(0);

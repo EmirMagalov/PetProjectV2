@@ -1,6 +1,6 @@
 <script setup>
 import {APP_VERSION} from "@/scripts/imageVersion.js";
-import {activeCoins, activeExp} from "@/scripts/actions.js";
+import {activeCoins, activeEnergy, activeExp, activeFood} from "@/scripts/actions.js";
 </script>
 
 <template>
@@ -46,6 +46,53 @@ import {activeCoins, activeExp} from "@/scripts/actions.js";
         />
 
       </div>
+
+    </template>
+  </div>
+  <div class="absolute -left-10 z-20 inset-0 pointer-events-none overflow-hidden">
+    <template v-for="group in activeEnergy" :key="group.id">
+      <div
+          v-for="energy in group.exp"
+          :key="energy.id"
+          :style="{
+          left: `${energy.x}px`,
+          top: `${energy.y}px`,
+          animationDelay: `${energy.delay}s`
+        }"
+          class="absolute flex items-center animate-expFly pointer-events-none"
+      >
+        <img :src="`/gamePlay/minus_blue.webp?v=${APP_VERSION}`" class="w-1 h-1" alt="">
+        <img
+            :src="`/gamePlay/energy.webp?v=${APP_VERSION}`"
+            class="w-5 h-5 object-contain"
+            alt=""
+        />
+
+      </div>
+
+    </template>
+  </div>
+  <div class="absolute -left-10 z-20 inset-0 pointer-events-none overflow-hidden">
+    <template v-for="group in activeFood" :key="group.id">
+      <div
+          v-for="food in group.exp"
+          :key="food.id"
+          :style="{
+          left: `${food.x}px`,
+          top: `${food.y}px`,
+          animationDelay: `${food.delay}s`
+        }"
+          class="absolute flex items-center animate-expFly pointer-events-none"
+      >
+        <img :src="`/gamePlay/minus_orange.webp?v=${APP_VERSION}`" class="w-1 h-1" alt="">
+        <img
+            :src="`/gamePlay/hunger.webp?v=${APP_VERSION}`"
+            class="w-5 h-5 object-contain"
+            alt=""
+        />
+
+      </div>
+
     </template>
   </div>
 </template>

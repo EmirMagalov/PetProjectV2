@@ -15,7 +15,7 @@ import {cartItemsList, currentFoodItem, currentIndex, removeFromCart} from "@/sc
 import {foodList} from "@/scripts/objectItems.js";
 import {addExp} from "@/scripts/level.js";
 import {toggleSleep} from "@/scripts/stats.js";
-import {ref} from "vue";
+import {ref, watch} from "vue";
 import {incrementTaskProgress} from "@/scripts/dealyTasks.js";
 import i18n from "@/scripts/locales/i18n.js";
 
@@ -40,8 +40,40 @@ let lastTouchTime = 0;
 const TOUCH_COOLDOWN = 50; // Минимальный интервал 50 мс (не более 20 кликов в секунду)
 const MAX_TOUCH_FINGERS = 3; // Не более 3 пальцев за один раз
 const recentFedItems = ref([])
+export const isCombo5Over = ref(false);
 
+let combo5ActivateTimer = null;
+let combo5ExpireTimer = null;
 
+function clearCombo5Timers() {
+    if (combo5ActivateTimer) {
+        clearTimeout(combo5ActivateTimer);
+        combo5ActivateTimer = null;
+    }
+    if (combo5ExpireTimer) {
+        clearTimeout(combo5ExpireTimer);
+        combo5ExpireTimer = null;
+    }
+}
+
+watch(
+    () => comboMultiplier.value,
+    (mult) => {
+        clearCombo5Timers();
+        combo5ExpireTimer = setTimeout(() => {
+            isCombo5Over.value = false;
+        }, 20000);
+        if (mult === 5) {
+            combo5ActivateTimer = setTimeout(() => {
+                if (comboMultiplier.value === 5) {
+                    isCombo5Over.value = true;
+                }
+            }, 2000);
+        } else {
+            // isCombo5Over.value = false;
+        }
+    }
+);
 export function otherFeedPet(foodId) {
     const targetId = foodId || cartItemsList.value[currentIndex.value]?.id
     const foodItem = foodList.find(item => item.id === targetId)
@@ -329,12 +361,12 @@ export function handleMultiTouch(event) {
     resetEyeLook(1200);
 
     // 💥 3. Вызываем spawnHeart С УЧЕТОМ количества разрешенных пальцев
-    for (let i = 0; i < touchCount; i++) {
-        // Добавляем небольшое случайное смещение для каждого пальца, чтобы спавн сердечек выглядел естественно
-        const offsetX = x + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
-        const offsetY = y + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
-        spawnHeart(offsetX, offsetY);
-    }
+    // for (let i = 0; i < touchCount; i++) {
+    //     // Добавляем небольшое случайное смещение для каждого пальца, чтобы спавн сердечек выглядел естественно
+    //     const offsetX = x + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
+    //     const offsetY = y + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
+    //     spawnHeart(offsetX, offsetY);
+    // }
 }
 
 export function spawnHeart(x = 160, y = 135) {
@@ -352,6 +384,19 @@ export function spawnHeart(x = 160, y = 135) {
     if (tutorialStep.value === 6 || tutorialStep.value === 7) {
         return
     }
+    if (isCombo5Over.value){
+        if(gameData.energy>0){
+            gameData.energy -= 1
+            triggerEnergyAnimation()
+        }else {
+            if (gameData.foodLevel > 1) {
+                gameData.foodLevel -= 1
+                triggerFoodAnimation()
+            }
+        }
+
+    }
+
     incrementTaskProgress('click', 1)
     if (comboHideTimer) clearTimeout(comboHideTimer)
     if (sunHideTimer) clearTimeout(sunHideTimer)
@@ -495,6 +540,8 @@ export function isLosingLife() {
 
 export const activeCoins = ref([])
 export const activeExp = ref([])
+export const activeEnergy = ref([])
+export const activeFood = ref([])
 
 export function triggerCoinAnimation(count = 5, startX = 160, startY = 135) {
     // 🛡️ Ограничиваем визуальное количество монеток до 10 штук за раз
@@ -539,5 +586,53 @@ export function triggerExpAnimation(count = 5, startX = 160, startY = 135) {
 
     setTimeout(() => {
         activeExp.value = activeExp.value.filter(c => c.id !== id)
+    }, 1000)
+}
+
+export function triggerEnergyAnimation(count = 1, startX = 160, startY = 135) {
+    // 🛡️ Ограничиваем визуальное количество опыта до 8 штук за раз
+    const visualCount = Math.min(count, 10)
+    const id = Date.now() + Math.random()
+
+    // const offsetY = 0
+    // const offsetX = -25
+
+    const exp = Array.from({length: visualCount}, (_, i) => ({
+        id: `${id}-${i}`,
+        x: (startX) + (visualCount > 1 ? (Math.random() - 0.5) * 40 : 0),
+        y: (startY) + (visualCount > 1 ? (Math.random() - 0.5) * 20 : 0),
+        delay: i * 0.04
+    }))
+    if (activeEnergy.value.length > 15) {
+        activeEnergy.value.shift()
+    }
+    activeEnergy.value.push({id, exp})
+
+    setTimeout(() => {
+        activeEnergy.value = activeEnergy.value.filter(c => c.id !== id)
+    }, 1000)
+}
+
+export function triggerFoodAnimation(count = 1, startX = 160, startY = 135) {
+    // 🛡️ Ограничиваем визуальное количество опыта до 8 штук за раз
+    const visualCount = Math.min(count, 10)
+    const id = Date.now() + Math.random()
+
+    // const offsetY = 0
+    // const offsetX = -25
+
+    const exp = Array.from({length: visualCount}, (_, i) => ({
+        id: `${id}-${i}`,
+        x: (startX) + (visualCount > 1 ? (Math.random() - 0.5) * 40 : 0),
+        y: (startY) + (visualCount > 1 ? (Math.random() - 0.5) * 20 : 0),
+        delay: i * 0.04
+    }))
+    if (activeFood.value.length > 15) {
+        activeFood.value.shift()
+    }
+    activeFood.value.push({id, exp})
+
+    setTimeout(() => {
+        activeFood.value = activeFood.value.filter(c => c.id !== id)
     }, 1000)
 }
