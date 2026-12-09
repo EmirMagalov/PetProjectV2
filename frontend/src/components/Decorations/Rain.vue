@@ -66,22 +66,49 @@ const lateralWindStyle = computed(() => {
   };
 });
 
-// Предрассчитываем капли дождя
-const raindrops = Array.from({ length: 25 }, () => ({
+// Предрассчитываем до 55 капель дождя
+const raindrops = Array.from({ length: 55 }, () => ({
   left: `${Math.random() * 100}%`,
-  animationDuration: `${0.5 + Math.random() * 0.4}s`,
+  baseDuration: 0.5 + Math.random() * 0.35,
   animationDelay: `${Math.random() * 2}s`,
-  opacity: 0.8 + Math.random() * 0.2
+  opacity: 0.75 + Math.random() * 0.25
 }));
 
-// ❄️ Предрассчитываем снежинки (они крупнее, падают медленнее и плавно качаются)
-const snowflakes = Array.from({ length: 30 }, () => ({
+// ❄️ Предрассчитываем до 60 снежинок
+const snowflakes = Array.from({ length: 60 }, () => ({
   left: `${Math.random() * 100}%`,
-  size: `${3 + Math.random() * 4}px`, // Размер снежинки от 3px до 7px
-  animationDuration: `${3 + Math.random() * 4}s`, // Падают медленно (3-7 секунд)
+  baseSize: 3 + Math.random() * 3.5,
+  baseDuration: 3.2 + Math.random() * 3.5,
   animationDelay: `${Math.random() * 5}s`,
   opacity: 0.6 + Math.random() * 0.4
 }));
+
+const rainIntensity = computed(() => weatherFlags.value.rainIntensity || 'normal');
+const snowIntensity = computed(() => weatherFlags.value.snowIntensity || 'normal');
+
+const visibleRaindrops = computed(() => {
+  const count = rainIntensity.value === 'light' ? 12 : rainIntensity.value === 'heavy' ? 50 : 25;
+  const speedFactor = rainIntensity.value === 'light' ? 1.35 : rainIntensity.value === 'heavy' ? 0.65 : 1;
+  return raindrops.slice(0, count).map((r) => ({
+    left: r.left,
+    animationDuration: `${(r.baseDuration * speedFactor).toFixed(2)}s`,
+    animationDelay: r.animationDelay,
+    opacity: rainIntensity.value === 'light' ? Math.min(0.7, r.opacity * 0.75) : r.opacity,
+  }));
+});
+
+const visibleSnowflakes = computed(() => {
+  const count = snowIntensity.value === 'light' ? 14 : snowIntensity.value === 'heavy' ? 55 : 30;
+  const speedFactor = snowIntensity.value === 'light' ? 1.25 : snowIntensity.value === 'heavy' ? 0.25 : 1;
+  const sizeFactor = snowIntensity.value === 'light' ? 0.8 : snowIntensity.value === 'heavy' ? 1.25 : 1;
+  return snowflakes.slice(0, count).map((s) => ({
+    left: s.left,
+    size: `${(s.baseSize * sizeFactor).toFixed(1)}px`,
+    animationDuration: `${(s.baseDuration * speedFactor).toFixed(2)}s`,
+    animationDelay: s.animationDelay,
+    opacity: snowIntensity.value === 'light' ? Math.min(0.75, s.opacity * 0.8) : s.opacity,
+  }));
+});
 
 // 🧊 Предрассчитываем квадратные градины
 const hailstones = Array.from({ length: 28 }, () => ({
@@ -251,9 +278,13 @@ onUnmounted(() => {
       <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
 
       <!-- 🌧️ ДОЖДЬ (обычный дождь или дождь при мокром снеге) -->
-      <div v-if="weatherFlags.isRain || weatherFlags.isSleet" class="weather-container">
+      <div
+          v-if="weatherFlags.isRain || weatherFlags.isSleet"
+          class="weather-container"
+          :class="`rain-intensity-${rainIntensity}`"
+      >
         <div
-            v-for="(rain, index) in raindrops"
+            v-for="(rain, index) in visibleRaindrops"
             :key="'rain-' + index"
             class="raindrop"
             :style="rain"
@@ -261,9 +292,13 @@ onUnmounted(() => {
       </div>
 
       <!-- ❄️ СНЕГ (обычный снег или снег при мокром снеге) -->
-      <div v-if="weatherFlags.isSnow || weatherFlags.isSleet" class="weather-container">
+      <div
+          v-if="weatherFlags.isSnow || weatherFlags.isSleet"
+          class="weather-container"
+          :class="`snow-intensity-${snowIntensity}`"
+      >
         <div
-            v-for="(flake, index) in snowflakes"
+            v-for="(flake, index) in visibleSnowflakes"
             :key="'snow-' + index"
             class="snowflake"
             :style="{
@@ -452,10 +487,14 @@ onUnmounted(() => {
   top: -10px;
   background: #ffffff;
   border-radius: 50%;
-  filter: blur(0.6px); /* Делает снежок мягким и пушистым */
+  filter: blur(0.6px);
   box-shadow: 0 0 4px rgba(255, 255, 255, 0.8);
   animation: fallSnow linear infinite;
   will-change: transform;
+}
+
+.snow-intensity-heavy .snowflake {
+  filter: blur(0.4px);
 }
 
 /* Анимация падения снега с покачиванием */
@@ -480,6 +519,16 @@ onUnmounted(() => {
   background: linear-gradient(to bottom, transparent, rgba(174, 214, 241, 0.8));
   animation: fallRain linear infinite;
   will-change: transform;
+}
+
+.rain-intensity-light .raindrop {
+  height: 10px;
+  width: 1px;
+}
+
+.rain-intensity-heavy .raindrop {
+  height: 22px;
+  width: 2px;
 }
 
 @keyframes fallRain {
@@ -546,3 +595,5 @@ onUnmounted(() => {
   opacity: 0;
 }
 </style>
+
+

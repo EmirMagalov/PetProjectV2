@@ -7,7 +7,7 @@ import {
   formatTemp,
   currentTemp,
   fetchWeather,
-  setWindUnit, windUnit, setTempUnit, tempUnit, formatWindSpeed
+  setWindUnit, windUnit, setTempUnit, tempUnit, formatWindSpeed, weatherDescription
 } from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
@@ -276,6 +276,13 @@ function getSlotHumidity(item, dayIndex, hourIndex) {
                 <span v-if="currentFeelsLike">
                   {{ isRu ? `Ощущается как ${currentFeelsLike}` : `feels like ${currentFeelsLike}` }}
                 </span>
+                <div
+                    v-if="weatherDescription"
+                    class="text-[11px] font-medium"
+                    :class="isNight ? 'text-sky-200/85' : 'text-sky-900/85'"
+                >
+                  {{ weatherDescription }}
+                </div>
               </div>
             </div>
 

@@ -248,7 +248,27 @@ function buildDayConditions({
 
     return conditions;
 }
+function getRainIntensity(data) {
+    const code = Number(data?.weather_code);
+    const liquidMm = Math.max(0, Number(data?.rain) || 0) + Math.max(0, Number(data?.showers) || 0);
 
+    if (code === 65 || code === 82 || liquidMm >= 4) return "heavy";
+    if (code === 51 || code === 56 || code === 61 || code === 66 || code === 80 || (liquidMm > 0 && liquidMm < 0.5)) {
+        return "light";
+    }
+    return "normal";
+}
+
+function getSnowIntensity(data) {
+    const code = Number(data?.weather_code);
+    const snowCm = Math.max(0, Number(data?.snowfall) || 0);
+
+    if (code === 75 || code === 86 || snowCm >= 1.5) return "heavy";
+    if (code === 71 || code === 77 || code === 85 || (snowCm > 0 && snowCm < 0.2)) {
+        return "light";
+    }
+    return "normal";
+}
 export function getWeatherFlags(data) {
     if (!data) {
         return {
@@ -324,8 +344,147 @@ export function getWeatherFlags(data) {
         isStrongWind,
         windDirection,
         windFlowAngle,
+        rainIntensity: getRainIntensity(data),
+        snowIntensity: getSnowIntensity(data),
     };
 }
+
+
+const WEATHER_LABELS = {
+    ru: {
+        clear: "Ясно",
+        mostlyClear: "Преимущественно ясно",
+        partlyCloudy: "Переменная облачность",
+        overcast: "Пасмурно",
+        fog: "Туман",
+        rimeFog: "Изморозь",
+        drizzleLight: "Слабая морось",
+        drizzle: "Морось",
+        drizzleHeavy: "Сильная морось",
+        freezingDrizzleLight: "Слабая ледяная морось",
+        freezingDrizzle: "Ледяная морось",
+        rainLight: "Небольшой дождь",
+        rain: "Дождь",
+        rainHeavy: "Сильный дождь",
+        freezingRainLight: "Слабый ледяной дождь",
+        freezingRain: "Ледяной дождь",
+        snowLight: "Небольшой снег",
+        snow: "Снег",
+        snowHeavy: "Сильный снег",
+        snowGrains: "Снежная крупа",
+        showersLight: "Небольшой ливень",
+        showers: "Ливень",
+        showersHeavy: "Сильный ливень",
+        snowShowersLight: "Небольшой снежный заряд",
+        snowShowersHeavy: "Сильный снежный заряд",
+        thunder: "Гроза",
+        thunderHailLight: "Гроза с небольшим градом",
+        thunderHail: "Гроза с градом",
+        hail: "Град",
+        sleet: "Мокрый снег",
+        thunderSleet: "Гроза с мокрым снегом",
+        thunderSnow: "Гроза со снегом",
+        cloudy: "Облачно",
+    },
+    en: {
+        clear: "Clear sky",
+        mostlyClear: "Mainly clear",
+        partlyCloudy: "Partly cloudy",
+        overcast: "Overcast",
+        fog: "Fog",
+        rimeFog: "Depositing rime fog",
+        drizzleLight: "Light drizzle",
+        drizzle: "Moderate drizzle",
+        drizzleHeavy: "Dense drizzle",
+        freezingDrizzleLight: "Light freezing drizzle",
+        freezingDrizzle: "Dense freezing drizzle",
+        rainLight: "Slight rain",
+        rain: "Moderate rain",
+        rainHeavy: "Heavy rain",
+        freezingRainLight: "Light freezing rain",
+        freezingRain: "Heavy freezing rain",
+        snowLight: "Slight snow",
+        snow: "Moderate snow",
+        snowHeavy: "Heavy snow",
+        snowGrains: "Snow grains",
+        showersLight: "Slight rain showers",
+        showers: "Moderate rain showers",
+        showersHeavy: "Violent rain showers",
+        snowShowersLight: "Slight snow showers",
+        snowShowersHeavy: "Heavy snow showers",
+        thunder: "Thunderstorm",
+        thunderHailLight: "Thunderstorm with slight hail",
+        thunderHail: "Thunderstorm with heavy hail",
+        hail: "Hail",
+        sleet: "Sleet",
+        thunderSleet: "Thunderstorm with sleet",
+        thunderSnow: "Thunderstorm with snow",
+        cloudy: "Cloudy",
+    },
+};
+
+export function getWeatherDescription(data, lang = getActiveLang()) {
+    if (!data) return "";
+    const l = normalizeLangCode(lang) === "ru" ? WEATHER_LABELS.ru : WEATHER_LABELS.en;
+    const code = Number(data?.weather_code);
+    const flags = getWeatherFlags(data);
+
+    if (flags.isHail) {
+        if (flags.isThunder) return code === 96 ? l.thunderHailLight : l.thunderHail;
+        return l.hail;
+    }
+    if (flags.isSleet) {
+        return flags.isThunder ? l.thunderSleet : l.sleet;
+    }
+    if (flags.isThunder) {
+        return flags.isSnow ? l.thunderSnow : l.thunder;
+    }
+
+    const byCode = {
+        0: l.clear,
+        1: l.mostlyClear,
+        2: l.partlyCloudy,
+        3: l.overcast,
+        45: l.fog,
+        48: l.rimeFog,
+        51: l.drizzleLight,
+        53: l.drizzle,
+        55: l.drizzleHeavy,
+        56: l.freezingDrizzleLight,
+        57: l.freezingDrizzle,
+        61: l.rainLight,
+        63: l.rain,
+        65: l.rainHeavy,
+        66: l.freezingRainLight,
+        67: l.freezingRain,
+        71: l.snowLight,
+        73: l.snow,
+        75: l.snowHeavy,
+        77: l.snowGrains,
+        80: l.showersLight,
+        81: l.showers,
+        82: l.showersHeavy,
+        85: l.snowShowersLight,
+        86: l.snowShowersHeavy,
+        95: l.thunder,
+        96: l.thunderHailLight,
+        99: l.thunderHail,
+    };
+
+    if (Number.isFinite(code) && byCode[code]) {
+        return byCode[code];
+    }
+
+    if (flags.isSnow) return l.snow;
+    if (flags.isRain) return l.rain;
+    if (flags.isFog) return l.fog;
+    if (flags.isCloudy) return l.cloudy;
+    return l.clear;
+}
+
+export const weatherDescription = computed(() =>
+    getWeatherDescription(weatherData.value, getActiveLang())
+);
 
 export const weatherFlags = computed(() => getWeatherFlags(weatherData.value));
 
