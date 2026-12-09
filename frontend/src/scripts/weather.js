@@ -95,13 +95,86 @@ async function syncGeoPermission() {
     }
 }
 
-export function mapWeatherCode(code) {
+function getPrecipBreakdown(data) {
+    const code = Number(data?.weather_code);
+    const hasCode = Number.isFinite(code);
+
+    const rainMm = Math.max(0, Number(data?.rain) || 0);
+    const showersMm = Math.max(0, Number(data?.showers) || 0);
+    const liquidMm = rainMm + showersMm;
+    const snowfallCm = Math.max(0, Number(data?.snowfall) || 0);
+    const hailMm = Math.max(0, Number(data?.hail) || 0);
+
+    const isRainCode = hasCode && ((code >= 51 && code <= 65) || (code >= 80 && code <= 82));
+    const isFreezingRainCode = hasCode && (code === 56 || code === 57 || code === 66 || code === 67);
+    const isSnowCode = hasCode && ((code >= 71 && code <= 77) || code === 85 || code === 86);
+    const isHailCode = hasCode && (code === 96 || code === 99);
+    const isThunder = hasCode && code >= 95;
+    const isFog = hasCode && (code === 45 || code === 48);
+
+    // Град: коды WMO 96/99 или прямое значение hail > 0 от модели
+    const isHail = isHailCode || hailMm > 0;
+
+    // Мокрый снег: одновременно идут жидкие осадки и снег, либо коды ледяного дождя/мороси (56, 57, 66, 67)
+    const hasMixedPrecip = liquidMm > 0 && snowfallCm > 0;
+    const isSleet =
+        !isHail &&
+        (hasMixedPrecip || isFreezingRainCode);
+
+    const isSnow =
+        !isHail &&
+        !isSleet &&
+        (snowfallCm > 0 || isSnowCode);
+
+    const isRain =
+        !isHail &&
+        !isSleet &&
+        !isSnow &&
+        (liquidMm > 0 || isRainCode);
+
+    const isCloudy =
+        (hasCode && (code === 2 || code === 3)) ||
+        isHail ||
+        isSleet ||
+        isRain ||
+        isSnow ||
+        isThunder;
+
+    const isClear = !isCloudy && !isFog;
+
+    return {
+        isClear,
+        isCloudy,
+        isFog,
+        isHail,
+        isSleet,
+        isRain,
+        isSnow,
+        isThunder,
+    };
+}
+
+export function mapWeatherCode(code, extra = null) {
     const c = Number(code);
+    if (extra) {
+        const p = getPrecipBreakdown({ weather_code: c, ...extra });
+        if (p.isHail) return "hail";
+        if (p.isThunder) return "thunder";
+        if (p.isSleet) return "sleet";
+        if (p.isSnow) return "snow";
+        if (p.isRain) return "rain";
+        if (p.isFog) return "fog";
+        if (p.isCloudy) return "cloudy";
+        return "clear";
+    }
+
     if (c === 0 || c === 1) return "clear";
     if (c === 2 || c === 3) return "cloudy";
     if (c === 45 || c === 48) return "fog";
-    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "rain";
-    if ((c >= 71 && c <= 77) || code === 85 || code === 86) return "snow";
+    if (c === 96 || c === 99) return "hail";
+    if (c === 56 || c === 57 || c === 66 || c === 67) return "sleet";
+    if ((c >= 51 && c <= 65) || (c >= 80 && c <= 82)) return "rain";
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
     if (c >= 95) return "thunder";
     return "clear";
 }
@@ -111,43 +184,57 @@ export function getSnowLevel(data) {
 
     const depth = Number(data.snow_depth);
     const hasDepth = Number.isFinite(depth) && depth > 0;
-    const code = Number(data.weather_code);
-    const isSnowing = (code >= 71 && code <= 77) || code === 85 || code === 86;
     const temp = Number(data.temperature);
     const isFreezing = Number.isFinite(temp) && temp <= 0;
+    const { isSnow, isSleet } = getPrecipBreakdown(data);
 
     if (hasDepth && depth >= 0.03) {
         return "snow";
     }
 
-    if ((hasDepth && depth >= 0.005) || (isSnowing && isFreezing)) {
+    if ((hasDepth && depth >= 0.005) || ((isSnow || isSleet) && isFreezing)) {
         return "frost";
     }
 
     return "none";
 }
 
-
-function buildDayConditions({ weather_code, wind_speed, temperature, snow_depth = 0 }) {
-    const code = Number(weather_code);
-    const hasCode = Number.isFinite(code);
+function buildDayConditions({
+                                weather_code,
+                                wind_speed,
+                                temperature,
+                                temperature_min,
+                                snow_depth = 0,
+                                rain = 0,
+                                showers = 0,
+                                snowfall = 0,
+                                hail = 0,
+                            }) {
     const wind = Number(wind_speed);
     const hasWind = Number.isFinite(wind) && wind >= 0;
     const depth = Number(snow_depth) || 0;
     const temp = Number(temperature);
-    const isFreezing = Number.isFinite(temp) && temp <= 0;
+    const tempMin = Number(temperature_min);
+    const isFreezing =
+        (Number.isFinite(temp) && temp <= 0) ||
+        (Number.isFinite(tempMin) && tempMin <= 0);
 
-    const isRain = hasCode && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82));
-    const isSnow = hasCode && ((code >= 71 && code <= 77) || code === 85 || code === 86);
-    const isThunder = hasCode && code >= 95;
-    const isFog = hasCode && (code === 45 || code === 48);
-    const isCloudy = hasCode && (code === 2 || code === 3 || isRain || isSnow || isThunder);
-    const isClear = hasCode && !isCloudy && !isFog;
+    const { isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder } = getPrecipBreakdown({
+        weather_code,
+        temperature: temp,
+        temperature_min: tempMin,
+        rain,
+        showers,
+        snowfall,
+        hail,
+    });
 
     const conditions = [];
     if (isClear) conditions.push("clear");
     if (isCloudy) conditions.push("cloudy");
     if (isFog) conditions.push("fog");
+    if (isHail) conditions.push("hail");
+    if (isSleet) conditions.push("sleet");
     if (isRain) conditions.push("rain");
     if (isSnow) conditions.push("snow");
     if (isThunder) conditions.push("thunder");
@@ -155,7 +242,7 @@ function buildDayConditions({ weather_code, wind_speed, temperature, snow_depth 
     if (hasWind && wind >= 30) conditions.push("strong_wind");
     if (depth >= 0.03) {
         conditions.push("snow_cover");
-    } else if (depth >= 0.005 || (isSnow && isFreezing)) {
+    } else if (depth >= 0.005 || ((isSnow || isSleet) && isFreezing)) {
         conditions.push("frost");
     }
 
@@ -169,6 +256,8 @@ export function getWeatherFlags(data) {
             isClear: false,
             isCloudy: false,
             isFog: false,
+            isHail: false,
+            isSleet: false,
             isRain: false,
             isSnow: false,
             isThunder: false,
@@ -180,11 +269,11 @@ export function getWeatherFlags(data) {
             windLevel: 0,
             isWindy: false,
             isStrongWind: false,
-
+            windDirection: null,
+            windFlowAngle: null,
         };
     }
 
-    const code = Number(data.weather_code);
     const rawWind = Number(data.wind_speed);
     const hasWindSpeed = Number.isFinite(rawWind) && rawWind >= 0;
     const windLevel = hasWindSpeed ? rawWind : 0;
@@ -192,14 +281,9 @@ export function getWeatherFlags(data) {
     const isStrongWind = hasWindSpeed && windLevel >= 30;
     const rawWindDir = Number(data.wind_direction);
     const windDirection = Number.isFinite(rawWindDir) ? ((rawWindDir % 360) + 360) % 360 : null;
-// Куда дует поток на экране (если 0° = ветер с севера -> дует на юг / вниз):
     const windFlowAngle = windDirection !== null ? (windDirection + 180) % 360 : null;
-    const isRain = (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
-    const isSnow = (code >= 71 && code <= 77) || code === 85 || code === 86;
-    const isThunder = code >= 95;
-    const isFog = code === 45 || code === 48;
-    const isCloudy = code === 2 || code === 3 || isRain || isSnow || isThunder;
-    const isClear = !isCloudy && !isFog;
+
+    const { isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder } = getPrecipBreakdown(data);
 
     const snowLevel = getSnowLevel(data);
     const isNoSnow = snowLevel === "none";
@@ -210,6 +294,8 @@ export function getWeatherFlags(data) {
     if (isClear) tags.push("clear");
     if (isCloudy) tags.push("cloudy");
     if (isFog) tags.push("fog");
+    if (isHail) tags.push("hail");
+    if (isSleet) tags.push("sleet");
     if (isRain) tags.push("rain");
     if (isSnow) tags.push("snow");
     if (isThunder) tags.push("thunder");
@@ -223,6 +309,8 @@ export function getWeatherFlags(data) {
         isClear,
         isCloudy,
         isFog,
+        isHail,
+        isSleet,
         isRain,
         isSnow,
         isThunder,
@@ -235,14 +323,14 @@ export function getWeatherFlags(data) {
         isWindy,
         isStrongWind,
         windDirection,
-        windFlowAngle
+        windFlowAngle,
     };
 }
 
 export const weatherFlags = computed(() => getWeatherFlags(weatherData.value));
 
 function roundCoord(val) {
-    return Math.round(Number(val) * 10) / 10;
+    return Math.round(Number(val) * 100) / 100;
 }
 
 function readCachedWeather() {
@@ -422,7 +510,6 @@ async function resolvePlaceName(lat, lon, lang = getActiveLang()) {
         const city = data?.city || data?.locality || data?.principalSubdivision || "";
         const name = [city].filter(Boolean).join(", ") || fallback;
 
-        // Храним только текущий город, перезаписывая старые записи
         const nextPlaceMap = { [key]: name };
         try {
             localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(nextPlaceMap));
@@ -458,7 +545,6 @@ function normalizeWeather(data, lang = getActiveLang()) {
         coordsLabel;
     const normalizedForecast = Array.isArray(data?.forecast)
         ? data.forecast.map((item) => {
-            // Парсим "YYYY-MM-DD" как локальную дату без сдвига часового пояса
             const [y, m, d] = String(item.date || "").split("-").map(Number);
             const dateObj = y && m && d ? new Date(y, m - 1, d) : new Date();
             return {
@@ -478,10 +564,14 @@ function normalizeWeather(data, lang = getActiveLang()) {
         placeName: locationLabel,
         locationLabel,
         snow_depth: Number(data?.snow_depth) || 0,
+        rain: Number(data?.rain) || 0,
+        showers: Number(data?.showers) || 0,
+        snowfall: Number(data?.snowfall) || 0,
+        hail: Number(data?.hail) || 0,
         snowLevel: flags.snowLevel,
-        condition: mapWeatherCode(data?.weather_code),
+        condition: mapWeatherCode(data?.weather_code, data),
         flags,
-        forecast: normalizedForecast
+        forecast: normalizedForecast,
     };
 }
 
@@ -510,6 +600,66 @@ export async function refreshWeatherLang(rawLang) {
     }
 }
 
+async function fetchOpenMeteoRaw(gridLat, gridLon, includeHail = true) {
+    const currentFields = [
+        "temperature_2m",
+        "apparent_temperature",
+        "relative_humidity_2m",
+        "weather_code",
+        "is_day",
+        "wind_speed_10m",
+        "wind_direction_10m",
+        "snow_depth",
+        "rain",
+        "showers",
+        "snowfall",
+        ...(includeHail ? ["hail"] : []),
+    ].join(",");
+
+    const hourlyFields = [
+        "temperature_2m",
+        "precipitation_probability",
+        "wind_speed_10m",
+        "relative_humidity_2m",
+        "rain",
+        "showers",
+        "snowfall",
+        ...(includeHail ? ["hail"] : []),
+    ].join(",");
+
+    const dailyFields = [
+        "weather_code",
+        "temperature_2m_max",
+        "temperature_2m_min",
+        "apparent_temperature_max",
+        "apparent_temperature_min",
+        "precipitation_probability_max",
+        "relative_humidity_2m_max",
+        "relative_humidity_2m_min",
+        "wind_speed_10m_max",
+        "wind_direction_10m_dominant",
+        "snow_depth_max",
+        "rain_sum",
+        "showers_sum",
+        "snowfall_sum",
+    ].join(",");
+
+    const { data } = await axios.get(OPEN_METEO_URL, {
+        params: {
+            latitude: gridLat,
+            longitude: gridLon,
+            current: currentFields,
+            hourly: hourlyFields,
+            daily: dailyFields,
+            forecast_days: 10,
+            timezone: "auto",
+        },
+        timeout: 8000,
+    });
+
+    return data;
+}
+
 async function requestOpenMeteo(lat, lon) {
     if (
         typeof lat !== "number" ||
@@ -527,28 +677,31 @@ async function requestOpenMeteo(lat, lon) {
     const gridLat = roundCoord(lat);
     const gridLon = roundCoord(lon);
 
-    const { data: raw } = await axios.get(OPEN_METEO_URL, {
-        params: {
-            latitude: gridLat,
-            longitude: gridLon,
-            current: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,snow_depth",
-            hourly: "temperature_2m,precipitation_probability,wind_speed_10m,relative_humidity_2m",
-            daily: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,relative_humidity_2m_max,relative_humidity_2m_min,wind_speed_10m_max,wind_direction_10m_dominant,snow_depth_max",
-            forecast_days: 10,
-            timezone: "auto",
-        },
-        timeout: 8000,
-    });
+    let raw;
+    try {
+        raw = await fetchOpenMeteoRaw(gridLat, gridLon, true);
+    } catch (err) {
+        if (err?.response?.status === 400) {
+            raw = await fetchOpenMeteoRaw(gridLat, gridLon, false);
+        } else {
+            throw err;
+        }
+    }
+
     const current = raw?.current || {};
     const nowSec = Math.floor(Date.now() / 1000);
 
-    // Вероятность осадков для текущего часа из hourly
     let precipProb = null;
     const times = raw?.hourly?.time;
     const probs = raw?.hourly?.precipitation_probability;
     const hourlyWind = raw?.hourly?.wind_speed_10m;
     const hourlyHumidity = raw?.hourly?.relative_humidity_2m;
     const hourlyTemp = raw?.hourly?.temperature_2m;
+    const hourlyRain = raw?.hourly?.rain;
+    const hourlyShowers = raw?.hourly?.showers;
+    const hourlySnowfall = raw?.hourly?.snowfall;
+    const hourlyHail = raw?.hourly?.hail;
+
     if (Array.isArray(times) && Array.isArray(probs) && times.length === probs.length) {
         const currentHourPrefix = (current.time || "").slice(0, 13);
         const idx = currentHourPrefix
@@ -558,11 +711,17 @@ async function requestOpenMeteo(lat, lon) {
     }
 
     const hourlyByDay = new Map();
+    const dailyHailMax = new Map();
     if (Array.isArray(times)) {
         times.forEach((isoTime, hIdx) => {
             if (typeof isoTime !== "string" || isoTime.length < 16) return;
             const dayKey = isoTime.slice(0, 10);
             const hourNum = Number(isoTime.slice(11, 13));
+            const hHail = Number.isFinite(Number(hourlyHail?.[hIdx])) ? Number(hourlyHail[hIdx]) : 0;
+
+            if (hHail > (dailyHailMax.get(dayKey) || 0)) {
+                dailyHailMax.set(dayKey, hHail);
+            }
 
             if (!hourlyByDay.has(dayKey)) {
                 hourlyByDay.set(dayKey, []);
@@ -574,10 +733,14 @@ async function requestOpenMeteo(lat, lon) {
                 wind: Number.isFinite(Number(hourlyWind?.[hIdx])) ? Number(hourlyWind[hIdx]) : null,
                 precip: Number.isFinite(Number(probs?.[hIdx])) ? Number(probs[hIdx]) : null,
                 humidity: Number.isFinite(Number(hourlyHumidity?.[hIdx])) ? Number(hourlyHumidity[hIdx]) : null,
+                rain: Number.isFinite(Number(hourlyRain?.[hIdx])) ? Number(hourlyRain[hIdx]) : 0,
+                showers: Number.isFinite(Number(hourlyShowers?.[hIdx])) ? Number(hourlyShowers[hIdx]) : 0,
+                snowfall: Number.isFinite(Number(hourlySnowfall?.[hIdx])) ? Number(hourlySnowfall[hIdx]) : 0,
+                hail: hHail,
             });
         });
     }
-    // Прогноз на 10 дней
+
     const dailyRaw = raw?.daily || {};
     const dailyTimes = Array.isArray(dailyRaw.time) ? dailyRaw.time : [];
     const forecast = dailyTimes.map((dateStr, i) => {
@@ -587,6 +750,10 @@ async function requestOpenMeteo(lat, lon) {
         const windMax = dailyRaw.wind_speed_10m_max?.[i] ?? null;
         const windDir = dailyRaw.wind_direction_10m_dominant?.[i] ?? null;
         const snowDepth = dailyRaw.snow_depth_max?.[i] ?? 0;
+        const rainSum = dailyRaw.rain_sum?.[i] ?? 0;
+        const showersSum = dailyRaw.showers_sum?.[i] ?? 0;
+        const snowfallSum = dailyRaw.snowfall_sum?.[i] ?? 0;
+        const hailMax = dailyHailMax.get(dateStr) || 0;
         const appTempMax = dailyRaw.apparent_temperature_max?.[i] ?? null;
         const appTempMin = dailyRaw.apparent_temperature_min?.[i] ?? null;
         const humidityMax = dailyRaw.relative_humidity_2m_max?.[i] ?? null;
@@ -596,7 +763,7 @@ async function requestOpenMeteo(lat, lon) {
                 ? Math.round((Number(humidityMax) + Number(humidityMin)) / 2)
                 : (humidityMax ?? humidityMin ?? null);
         const dayHoursAll = hourlyByDay.get(dateStr) || [];
-// Для "Сегодня" берём следующие 12 часов от текущего часа, для остальных дней — окно 06:00–17:00 (12 часов)
+
         const currentHour = Number((current.time || "").slice(11, 13));
         const sliceLength = 24;
         let slice24h;
@@ -616,15 +783,25 @@ async function requestOpenMeteo(lat, lon) {
                 slice24h = [...slice24h, ...nextDayHours.slice(0, sliceLength - slice24h.length)];
             }
         }
+
+        const dayExtra = {
+            temperature: null,
+            temperature_min: tempMin,
+            rain: rainSum,
+            showers: showersSum,
+            snowfall: snowfallSum,
+            hail: hailMax,
+        };
+
         return {
-            date: dateStr, // "YYYY-MM-DD"
+            date: dateStr,
             weather_code: code,
-            condition: mapWeatherCode(code),
+            condition: mapWeatherCode(code, dayExtra),
             conditions: buildDayConditions({
                 weather_code: code,
                 wind_speed: windMax,
-                temperature: tempMax ?? tempMin,
                 snow_depth: snowDepth,
+                ...dayExtra,
             }),
             temp_max: tempMax,
             temp_min: tempMin,
@@ -636,14 +813,17 @@ async function requestOpenMeteo(lat, lon) {
             humidity,
             humidity_max: humidityMax,
             humidity_min: humidityMin,
+            rain_sum: rainSum,
+            showers_sum: showersSum,
+            snowfall_sum: snowfallSum,
+            hail_max: hailMax,
             hourly_24h: slice24h,
             hourly_12h: slice24h,
-
         };
     });
 
     return {
-        region: {lat: gridLat, lon: gridLon},
+        region: { lat: gridLat, lon: gridLon },
         temperature: current.temperature_2m ?? null,
         humidity: current.relative_humidity_2m ?? null,
         precipitation_probability: precipProb,
@@ -652,7 +832,11 @@ async function requestOpenMeteo(lat, lon) {
         wind_speed: current.wind_speed_10m ?? null,
         wind_direction: current.wind_direction_10m ?? null,
         snow_depth: current.snow_depth ?? 0,
-        forecast, // массив из 10 дней
+        rain: current.rain ?? 0,
+        showers: current.showers ?? 0,
+        snowfall: current.snowfall ?? 0,
+        hail: current.hail ?? 0,
+        forecast,
         feels_like: current.apparent_temperature ?? null,
         updated_at: nowSec,
         cached: false,
@@ -883,13 +1067,24 @@ export function getDayAndMonth(date = new Date(), locale = null) {
     };
 }
 
-
 export const WEATHER_PHOTOS = {
     fog: {
         id: "fog",
         src: "/weather/fog.webp",
         altRu: "Туман",
         altEn: "Fog",
+    },
+    hail: {
+        id: "hail",
+        src: "/weather/hail.webp",
+        altRu: "Град",
+        altEn: "Hail",
+    },
+    sleet: {
+        id: "sleet",
+        src: "/weather/sleet.webp",
+        altRu: "Мокрый снег",
+        altEn: "Sleet",
     },
     rain: {
         id: "rain",
@@ -915,7 +1110,6 @@ export const WEATHER_PHOTOS = {
         altRu: "Ветер",
         altEn: "Wind",
     },
-
     frost: {
         id: "frost",
         src: "/weather/frost.webp",
@@ -968,17 +1162,10 @@ export function getDayPhotos(
     return fallback ? [fallback] : [];
 }
 
-
 export const currentTemp = computed(() => {
     const val = Number(weatherData.value?.temperature);
     return Number.isFinite(val) ? formatTemp(val) : null;
 });
-// export function getDayPhotoUrls(day, photoMap = WEATHER_PHOTOS, fallbackUrl = "/weather/clear.webp") {
-//     const photos = getDayPhotos(day, photoMap, {
-//         fallback: fallbackUrl ? { src: fallbackUrl } : null,
-//     });
-//     return photos.map((p) => p.src);
-// }
 
 export const tempUnit = ref(localStorage.getItem("pet_temp_unit") || "c"); // "c" | "f"
 export const windUnit = ref(localStorage.getItem("pet_wind_unit") || "kmh"); // "kmh" | "ms"

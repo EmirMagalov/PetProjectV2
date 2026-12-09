@@ -83,6 +83,15 @@ const snowflakes = Array.from({ length: 30 }, () => ({
   opacity: 0.6 + Math.random() * 0.4
 }));
 
+// 🧊 Предрассчитываем квадратные градины
+const hailstones = Array.from({ length: 28 }, () => ({
+  left: `${Math.random() * 100}%`,
+  size: `${4 + Math.random() * 4}px`, // Размер квадрата от 4px до 8px
+  animationDuration: `${0.75 + Math.random() * 0.45}s`,
+  animationDelay: `${Math.random() * 1.6}s`,
+  opacity: 0.85 + Math.random() * 0.15
+}));
+
 // 💨 Предрассчитываем порывы ветра
 const windGusts = Array.from({ length: 10 }, (_, idx) => ({
   top: `${12 + idx * 8 + (Math.random() * 4 - 2)}%`,
@@ -238,21 +247,21 @@ onUnmounted(() => {
         <div class="fog-puff fog-puff-20"></div>
       </div>
 
-      <!-- 🌧️ ДОЖДЬ И МОЛНИИ (если НЕ зима) -->
-      <div v-if="weatherFlags.isRain">
-        <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
-        <div class="weather-container">
-          <div
-              v-for="(rain, index) in raindrops"
-              :key="'rain-' + index"
-              class="raindrop"
-              :style="rain"
-          ></div>
-        </div>
+      <!-- ⚡ МОЛНИИ ПРИ ГРОЗЕ -->
+      <div v-if="weatherFlags.isThunder" class="lightning-flash"></div>
+
+      <!-- 🌧️ ДОЖДЬ (обычный дождь или дождь при мокром снеге) -->
+      <div v-if="weatherFlags.isRain || weatherFlags.isSleet" class="weather-container">
+        <div
+            v-for="(rain, index) in raindrops"
+            :key="'rain-' + index"
+            class="raindrop"
+            :style="rain"
+        ></div>
       </div>
 
-      <!-- ❄️ СНЕГ (если ЗИМА) -->
-      <div v-if="weatherFlags.isSnow">
+      <!-- ❄️ СНЕГ (обычный снег или снег при мокром снеге) -->
+      <div v-if="weatherFlags.isSnow || weatherFlags.isSleet" class="weather-container">
         <div
             v-for="(flake, index) in snowflakes"
             :key="'snow-' + index"
@@ -264,6 +273,23 @@ onUnmounted(() => {
             animationDuration: flake.animationDuration,
             animationDelay: flake.animationDelay,
             opacity: flake.opacity
+          }"
+        ></div>
+      </div>
+
+      <!-- 🧊 ГРАД (квадраты) -->
+      <div v-if="weatherFlags.isHail" class="weather-container">
+        <div
+            v-for="(stone, index) in hailstones"
+            :key="'hail-' + index"
+            class="hailstone"
+            :style="{
+            left: stone.left,
+            width: stone.size,
+            height: stone.size,
+            animationDuration: stone.animationDuration,
+            animationDelay: stone.animationDelay,
+            opacity: stone.opacity
           }"
         ></div>
       </div>
@@ -459,6 +485,35 @@ onUnmounted(() => {
 @keyframes fallRain {
   0% { transform: translateY(0) rotate(10deg); }
   100% { transform: translateY(300px) rotate(10deg); }
+}
+
+/* 🧊 Стили града (квадратные градины) */
+.hailstone {
+  position: absolute;
+  top: -12px;
+  border-radius: 0;
+  background: linear-gradient(
+      135deg,
+      #ffffff 0%,
+      #bae6fd 55%,
+      #7dd3fc 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+  animation: fallHail linear infinite;
+  will-change: transform;
+}
+
+@keyframes fallHail {
+  0% {
+    transform: translate3d(0, -12px, 0) scale(0.95);
+  }
+  85% {
+    transform: translate3d(6px, 260px, 0) scale(1.05);
+  }
+  100% {
+    transform: translate3d(8px, 290px, 0) scale(0.85);
+  }
 }
 
 /* ⚡ Молнии */
