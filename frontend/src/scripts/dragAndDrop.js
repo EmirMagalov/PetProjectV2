@@ -24,15 +24,15 @@ const BUBBLE_STEP_PX = 24
 const MIN_BUBBLE_DIST_PX = 10
 const BATH_COOLDOWN = 5000
 
-const MAX_FOAM_BUBBLES = computed(() => (lifeStage.value === 'baby' ? 13 : 20))
+const MAX_FOAM_BUBBLES = computed(() => (lifeStage.value === 'kid' ? 13 : 20))
 
 function getFoamBounds() {
-    const isBaby = lifeStage.value === 'baby'
+    const isKid = lifeStage.value === 'kid'
     return {
-        minX: isBaby ? -25 : -45,
-        maxX: isBaby ? 25 : 45,
-        minY: isBaby ? -15 : -30,
-        maxY: isBaby ? 35 : 55
+        minX: isKid ? -25 : -45,
+        maxX: isKid ? 25 : 45,
+        minY: isKid ? -15 : -30,
+        maxY: isKid ? 35 : 55
     }
 }
 
@@ -192,7 +192,7 @@ export function handleMove(event, itemType, Item) {
         return
     }
 
-    const offsetY = itemType === 'shower' ? 0 : lifeStage.value === 'baby' ? 100 : 80
+    const offsetY = itemType === 'shower' ? 0 : lifeStage.value === 'kid' ? 100 : 80
     const centerX = dropRect.left + dropRect.width / 2
     const centerY = dropRect.top + dropRect.height / 2 + offsetY
 

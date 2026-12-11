@@ -8,14 +8,13 @@ import {
   isBadMood,
   isPopping,
   isVibrating,
-  lifeStage, lowEnergy, mouth, tutorialStep
+  lifeStage, lowEnergy, mouth
 } from "@/scripts/useGameStore.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {batheStatus, isHovered} from "@/scripts/dragAndDrop.js";
-import {comboClicks, comboMultiplier, isComboAnimating, pupilOffset} from "@/scripts/actions.js";
+import {comboClicks, comboMultiplier, isCombo5Over, isComboAnimating, pupilOffset} from "@/scripts/actions.js";
 import {addExp} from "@/scripts/level.js";
 import {ref} from "vue";
-import Cloud from "@/components/Cloud.vue";
 import PetHeadwear from "@/components/PetHeadwear.vue";
 import Brow from "@/components/Decorations/Brow.vue";
 import PetStinky from "@/components/PetStinky.vue";
@@ -116,6 +115,18 @@ function getEggsAsset() {
     <PetHeadwear weight="w-15"/>
 <!--    <PetClothes/>-->
     <div class="absolute w-35 h-35 pointer-events-none">
+
+      <div
+          v-if="isCombo5Over"
+          class="steam-container absolute  left-1/2 -translate-x-1/2 w-24 h-16 z-25 pointer-events-none select-none"
+          :class="lifeStage==='kid'?'top-10':'top-5'"
+          aria-hidden="true"
+      >
+        <span class="steam-puff steam-puff-1"></span>
+        <span class="steam-puff steam-puff-2"></span>
+        <span class="steam-puff steam-puff-3"></span>
+      </div>
+
       <!-- Худое тело -->
       <img
           :src="`${characterPath}/main_body.webp?v=${APP_VERSION}`"
@@ -152,7 +163,7 @@ function getEggsAsset() {
     <img :src="`${characterPath}/ears.webp?v=${APP_VERSION}`"
          class="absolute z-5 w-45 pointer-events-none" alt="">
 
-    <img v-show="gameData.sick" :src="`${characterPath}/drunk.webp?v=${APP_VERSION}`"
+    <img v-show="gameData.sick || isCombo5Over" :src="`${characterPath}/drunk.webp?v=${APP_VERSION}`"
          class="absolute z-6 w-45 pointer-events-none" alt="">
     <!--                  <img v-show="gameData.sick && bodyType==='fat'" :src="`${characterPath}/sick_fat.webp?v=${APP_VERSION}`"-->
     <!--                       class="absolute w-45 z-10 pointer-events-none" alt="">-->
@@ -213,6 +224,95 @@ function getEggsAsset() {
 </template>
 
 <style scoped>
+.steam-puff {
+  position: absolute;
+  bottom: 4px;
+  border-radius: 9999px;
+  background: radial-gradient(
+      circle at 45% 45%,
+      rgba(255, 255, 255, 0.95),
+      rgba(224, 242, 254, 0.65) 55%,
+      rgba(255, 255, 255, 0) 100%
+  );
+  filter: blur(2px) drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.steam-puff-1 {
+  left: 22%;
+  width: 16px;
+  height: 22px;
+  animation: steamRiseLeft 1.7s ease-out infinite;
+}
+
+.steam-puff-2 {
+  left: 44%;
+  width: 18px;
+  height: 26px;
+  animation: steamRiseCenter 2s ease-out 0.6s infinite;
+}
+
+.steam-puff-3 {
+  left: 64%;
+  width: 15px;
+  height: 20px;
+  animation: steamRiseRight 1.6s ease-out 1.1s infinite;
+}
+
+@keyframes steamRiseLeft {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-6px, -22px) scale(1.35);
+  }
+}
+
+@keyframes steamRiseCenter {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.75);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -26px) scale(1.45);
+  }
+}
+
+@keyframes steamRiseRight {
+  0% {
+    opacity: 0;
+    transform: translate(0, 6px) scale(0.7);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -20px) scale(1.3);
+  }
+}
+
+
+
 @keyframes floatCombo {
   0% {
     transform: translate(70px, -70px) scale(1) rotate(15deg);

@@ -284,7 +284,7 @@ export function earned_exp() {
 }
 
 export function earned_coins() {
-    return Math.max(5, Math.floor(gameData.level + (score.value / 50)))
+    return Math.max(100, Math.floor(gameData.level + (score.value / 10)))
 }
 
 export function showFloatingBadge(text, colorClass = 'text-pink-300', shadowStyle = '0 4px 15px rgba(236, 72, 153, 0.6)') {

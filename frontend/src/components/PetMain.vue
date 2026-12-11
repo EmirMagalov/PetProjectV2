@@ -345,7 +345,7 @@ onMounted(async () => {
   localStorage.setItem('user_language', resolvedLang)
 
   document.addEventListener('visibilitychange', handleVisibilityChange)
-  location.value = gameData.sleep ? 'bedroom' : 'home'
+  location.value = gameData.sleep && !gameData.isGameOver ? 'bedroom' : 'home'
 
   startRandomLooking()
   updateClock()
@@ -756,7 +756,7 @@ const seasonBgSrc = computed(() => {
                 <div class="absolute inset-0 w-full h-full pointer-events-none">
                   <Transition name="combo-fade">
                     <div
-                        v-if="isComboAnimating"
+                        v-if="isComboAnimating && isTutorialCompleted"
                         class="absolute right-30 top-30 select-none z-50 animate-float-combo pointer-events-none"
                         :class="activeComboMeta.sizeClass"
                     >

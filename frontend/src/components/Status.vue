@@ -36,7 +36,7 @@ const props = defineProps({
     <div class="flex flex-col items-center justify-center gap-1 mt-1">
       <!-- Блок Сытости -->
       <div  class="flex items-center gap-1">
-        <img v-if="props.image" :srgc="props.image" :class="[`w-${weight}`, `h-${height}`]" class="object-contain" alt="">
+        <img v-if="props.image" :src="props.image" :class="[`w-${weight}`, `h-${height}`]" class="object-contain" alt="">
         <p>{{ props.additional }}</p>
       </div>
 

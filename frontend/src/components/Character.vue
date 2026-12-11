@@ -15,7 +15,7 @@ import {
   lowEnergy,
   mouth,
   dropZoneRef,
-  showStatus,
+  showStatus, isTutorialCompleted,
 } from "@/scripts/useGameStore.js";
 import { APP_VERSION } from "@/scripts/imageVersion.js";
 import { batheStatus, isHovered } from "@/scripts/dragAndDrop.js";
@@ -81,7 +81,7 @@ function handleCharacterClick() {
   spawnHeart()
   if(!isCombo5Over.value)isComboAnimating.value = true;
 
-  if (gameData.level > 1) {
+  if (gameData.level > 1 && isTutorialCompleted) {
     comboClicks.value++;
   }
 
@@ -136,7 +136,8 @@ function getEggsAsset() {
     <div ref="dropZoneRef" class="absolute w-45 h-45 pointer-events-none">
       <div
           v-if="isCombo5Over"
-          class="steam-container absolute top-15 left-1/2 -translate-x-1/2 w-24 h-16 z-25 pointer-events-none select-none"
+          class="steam-container absolute  left-1/2 -translate-x-1/2 w-24 h-16 z-25 pointer-events-none select-none"
+          :class="lifeStage==='kid'?'top-17':'top-10'"
           aria-hidden="true"
       >
         <span class="steam-puff steam-puff-1"></span>
@@ -226,7 +227,7 @@ function getEggsAsset() {
     />
 
     <!-- Глаза и зрачки -->
-    <div v-if="!blink && !gameData.sleep && !isVibrating" class="pointer-events-none">
+    <div v-if="(!blink && !gameData.sleep && !isVibrating) || isCombo5Over" class="pointer-events-none">
       <div v-show="lowEnergy" class="absolute inset-0 flex justify-center items-center z-10">
         <img :src="`${characterPath}/bags_left.webp?v=${APP_VERSION}`" class="absolute w-45" alt="" />
         <img :src="`${characterPath}/bags_right.webp?v=${APP_VERSION}`" class="absolute w-45" alt="" />
@@ -295,7 +296,7 @@ function getEggsAsset() {
     opacity: 1;
   }
   50% {
-    opacity: 0.8;
+    opacity: 0.7;
   }
 }
 

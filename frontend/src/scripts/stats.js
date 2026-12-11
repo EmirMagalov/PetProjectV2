@@ -163,7 +163,7 @@ watch(
         }
         if (foodLevel < 15) {
             if (bodyType.value !== 'skinny') {
-                showStatus('lostWeight')
+                showStatus('hungry')
             }
             bodyType.value = 'skinny'
         } else if (isFat) {

@@ -100,7 +100,7 @@ import {activeCoins, activeEnergy, activeExp, activeFood} from "@/scripts/action
 <style scoped>
 @keyframes coinFly {
   0% {
-    transform: translate(0, 0) scale(0.5);
+    transform: translate(0, 0) scale(0.9);
 
   }
   20% {
@@ -126,7 +126,7 @@ import {activeCoins, activeEnergy, activeExp, activeFood} from "@/scripts/action
 
 @keyframes expExp {
   0% {
-    transform: translate(0, 0) scale(0.3);
+    transform: translate(0, 0) scale(0.9);
   }
   20% {
     transform: translate(0, -30px) scale(1.2);

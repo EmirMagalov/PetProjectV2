@@ -1,10 +1,8 @@
 import {
-    cloudShow,
-    energyFull, fruitStreak,
+    fruitStreak,
     gameData,
     isAnimating, isBadMood, isBothStatsZero, isCoinPopping,
-    isVibrating,
-    lastFedItem, nextTutorialStep, FatPlayCount, sameFoodCount,
+    lastFedItem, nextTutorialStep, FatPlayCount,
     showHunger, showStatus, showTongue, tutorialStep, clickLimit, ZeroPlayCount, isTutorialCompleted, maxLives,
     lifeStage, scale
 
@@ -185,7 +183,7 @@ export function feedPet(foodId) {
     incrementTaskProgress('feed', 1)
     const oldFoodLevel = gameData.foodLevel
     const oldEnergy = gameData.energy
-    gameData.foodLevel = Math.min(100, gameData.foodLevel + (lifeStage.value === 'baby'?(foodItem.foodGain * 2) : foodItem.foodGain ))
+    gameData.foodLevel = Math.min(100, gameData.foodLevel + (lifeStage.value === 'kid'?(foodItem.foodGain * 2) : foodItem.foodGain ))
     const actualGain = gameData.foodLevel - oldFoodLevel
     let actualEnergyGain = 0
     if (foodItem.energyGain) {
@@ -370,7 +368,9 @@ export function handleMultiTouch(event) {
 }
 
 export function spawnHeart(x = 160, y = 135) {
-
+    if (!isTutorialCompleted.value && tutorialStep.value !== 4){
+        return;
+    }
     if (gameData.isGameOver){
         return;
     }
@@ -474,7 +474,8 @@ export function spawnHeart(x = 160, y = 135) {
 }
 
 export function addFun(amount = 1){
-    gameData.funLevel = Math.min(100, gameData.funLevel + amount);
+    if (!gameData.isGameOver) gameData.funLevel = Math.min(100, gameData.funLevel + amount);
+
 }
 
 export function addCoin(coins = 1, x = 160, y = 135) {

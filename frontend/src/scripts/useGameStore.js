@@ -144,7 +144,7 @@ export const defaultGameData = {
 
 export const lifeStage = computed(() => {
     if (gameData.level <= 1) return 'egg'
-    if (gameData.level < 10) return 'baby' // или 'child'
+    if (gameData.level < 10) return 'kid' // или 'child'
     return 'adult'
 })
 export const maxLives = computed(() => {
@@ -405,6 +405,13 @@ export const activeStatus = computed(() => {
         return {
             show: true,
             text: i18n.global.t('store.lost_weight'),
+            bgColor: 'bg-[#FF9933]/40'
+        }
+    }
+    if (type === 'hungry') {
+        return {
+            show: true,
+            text: i18n.global.t('store.hungry'),
             image: "/gamePlay/hunger.webp",
             bgColor: 'bg-[#FF9933]/40'
         }
