@@ -217,9 +217,17 @@ async def reset_pet(data: dict):
     pet.poop_notified = False
     pet.stinky_notified = False
     pet.sick_notified = False
+    if getattr(pet, "lat", None) == "":
+        pet.lat = None  # или 0.0, если поле не nullable
+
+    if hasattr(pet, "lon") and getattr(pet, "lon", None) == "":
+        pet.lon = None  # или 0.0
     if hasattr(pet, "addiction_notified"):
         pet.addiction_notified = False
-
+    for field_name, field_obj in pet._meta.fields_map.items():
+        val = getattr(pet, field_name, None)
+        if getattr(field_obj, "field_type", None) is float and not isinstance(val, (int, float, type(None))):
+            print("BAD FLOAT:", field_name, repr(val))
     await pet.save()
     return {"status": "success", "pet": pet}
 

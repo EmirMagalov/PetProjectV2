@@ -1,6 +1,7 @@
 export default {
     loading: "Загрузка",
     home_loading:"Дом, милый дом",
+    note_text:"Ты совсем забыл про меня, поэтому я ухожу. Но мне было приятно проводить с тобой время.",
     geo:{
         geo_loading:"Загрузка геоданных...",
         geo_modal_title: "Живая погода в игре",
@@ -20,7 +21,7 @@ export default {
     connection_error: "Ошибка подключения",
     retry: "Повторить попытку",
     enter_the_laboratory:"Входим в Лабораторию...",
-    pet_in_danger: "Внимание! Питомец истощен и может погибнуть!",
+    pet_in_danger: "Внимание! Питомец истощен и может уйти!",
     synthesis:"Синтез",
     synthesize:"Синтезировать",
     fridge_empty: "Холодильник пуст",
@@ -59,7 +60,7 @@ export default {
     exp: "Опыт",
     coins: "Монеты",
     total_clicks: "Всего кликов",
-    total_deaths: "Всего смертей",
+    total_deaths: "Ушло питомцев",
     satiety: "Сытость",
     energy: "Энергия",
     entertainment:"Развлечения",
@@ -180,7 +181,7 @@ export default {
     },
     store: {
         pet_name_placeholder: 'Имя:',
-        pet_died: 'Питомец погиб!',
+        pet_died: 'Питомец ушел!',
         start_again: "Начать заново",
         level_up: 'Уровень повышен',
         loss_life: '- 1 жизнь!',

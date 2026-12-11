@@ -320,11 +320,10 @@ export const activeStatus = computed(() => {
     if (gameData.isGameOver || currentStatus.value?.type === 'gameOver') {
         return {
             show: true,
-            text: i18n.global.t('store.pet_died'),
-            image: "/gamePlay/a_pig_in_a_poke.webp",
+            // text: i18n.global.t('store.pet_died'),
             weight:25,
             height:25,
-            bgColor: "bg-[#808080]"
+            bgColor: ""
         }
     }
 

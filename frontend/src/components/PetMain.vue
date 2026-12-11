@@ -176,7 +176,7 @@ watch(location, (newLocation) => {
 
 function handlePointerDown(event) {
   const trigger = document.querySelector('[data-nameplate-trigger]')
-  if (trigger) {
+  if (trigger && !gameData.isGameOver) {
     const rect = trigger.getBoundingClientRect()
     if (
         event.clientX >= rect.left &&

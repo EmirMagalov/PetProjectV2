@@ -1,6 +1,8 @@
 export default {
     loading: "Loading",
     connection_error: "Connection error",
+    note_text:"You forgot about me, so I'm leaving. Still, I really enjoyed spending time with you.",
+
     geo: {
         geo_loading: "Loading geodata...",
         geo_modal_title: "Live weather in game",
@@ -23,7 +25,7 @@ export default {
     enter_the_jackpot: "Entering Jackpot...",
     catch_some_food: "Let’s go catch some food...",
     jump_jump: "Jump-jump",
-    pet_in_danger: "Warning! The pet is exhausted and may die!",
+    pet_in_danger: "Warning! Your pet is exhausted and might leave!",
 
     synthesis: "Synthesis",
     synthesize: "Synthesize",
@@ -68,7 +70,7 @@ export default {
     exp: "EXP",
     coins: "Coins",
     total_clicks: "Total Clicks",
-    total_deaths: "Total Deaths",
+    total_deaths: "Pets left",
     satiety: "Satiety",
     energy: "Energy",
     entertainment: "Entertainment",
@@ -187,7 +189,7 @@ export default {
     },
     store: {
         pet_name_placeholder: 'Name:',
-        pet_died: 'Pet died!',
+        pet_died: 'Your pet has left!',
         start_again: "Start Again",
         level_up: 'Level Up',
         loss_life: '- 1 Life!',

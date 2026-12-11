@@ -68,7 +68,7 @@ watch(
                 if (comboMultiplier.value === 5) {
                     isCombo5Over.value = true;
                 }
-            }, 2000);
+            }, 20000);
         } else {
             // isCombo5Over.value = false;
         }

@@ -31,7 +31,8 @@ import { computed, onUnmounted, ref, watch } from "vue";
 import Brow from "@/components/Decorations/Brow.vue";
 import {currentClothesItem} from "@/scripts/basket.js";
 import PetStinky from "@/components/PetStinky.vue";
-
+import GameOverNoteModal from "@/components/GameOverNoteModal.vue";
+const isNoteOpen = ref(false)
 const isFlips = ref(false);
 const isEggShaking = ref(false);
 // 'right' — приподнята только правая, 'both' — обе, '' — исходное положение
@@ -118,7 +119,7 @@ function getEggsAsset() {
 <template>
   <!-- Персонаж (исходный контейнер w-45 h-45, ничего не сжимается) -->
   <div
-      v-if="gameData.level > 1"
+      v-if="gameData.level > 1 && !gameData.isGameOver"
       class="absolute flex  justify-center items-center w-45 h-45 pointer-events-none"
       :class="[isPopping ? 'animate-pop' : '']"
   >
@@ -267,7 +268,7 @@ function getEggsAsset() {
 
   <!-- Яйцо -->
   <div
-      v-else
+      v-else-if="gameData.level <=1  && !gameData.isGameOver"
       @click="handleEggClick"
       class="absolute flex justify-center items-center bottom-10 w-22 h-22 cursor-pointer transition-transform select-none touch-none"
       :class="[
@@ -277,11 +278,30 @@ function getEggsAsset() {
   >
     <img :src="getEggsAsset()" alt="Egg" class="pointer-events-none" />
   </div>
+  <div class="absolute bottom-2 z-50 w-20" @click="isNoteOpen = true" v-else >
+    <img
+        class="w-full h-full cursor-pointer animate-opacity transition-transform duration-150 hover:scale-105 active:scale-95"
+        :src="`/gamePlay/a_note_on_the_floor.webp?v=${APP_VERSION}`"
+        alt="Записка"
 
+    />
+  </div>
+  <GameOverNoteModal v-model="isNoteOpen"  />
 </template>
 
 <style scoped>
+@keyframes opacity {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
 
+.animate-opacity {
+  animation: opacity 2s ease-in-out infinite;
+}
 .steam-puff {
   position: absolute;
   bottom: 4px;

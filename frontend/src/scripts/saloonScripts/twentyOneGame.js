@@ -3,7 +3,6 @@ import { gameData } from "@/scripts/useGameStore.js";
 import { syncToBackend } from "@/scripts/api.js";
 import {addExp} from "@/scripts/level.js";
 import {addCoin, addFun} from "@/scripts/actions.js";
-import i18n from "@/scripts/locales/i18n.js";
 
 export const pupilOffset = ref({ x: 0, y: 0 });
 export const isDealing = ref(false);

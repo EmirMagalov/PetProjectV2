@@ -165,7 +165,7 @@ function openBotForGeo() {
 
               <div class="flex justify-between items-center bg-white/60 p-2.5 rounded-2xl border border-[#f7c9a5]/40">
                 <div class="flex items-center gap-1.5">
-                  <img :src="`/gamePlay/a_pig_in_a_poke.webp?v=${APP_VERSION}`" alt="Смерти" width="20">
+                  <img :src="`/gamePlay/left_icon.webp?v=${APP_VERSION}`" alt="Смерти" width="20">
                   <span class="font-semibold text-gray-600">{{ $t(`total_deaths`) }}:</span>
                 </div>
                 <span class="font-bold text-gray-800">{{ formatFullNumber(gameData.deathsCount) }}</span>

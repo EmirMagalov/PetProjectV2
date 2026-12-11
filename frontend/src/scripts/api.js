@@ -137,7 +137,7 @@ export async function initGameData() {
                     syncFortuneTime(serverData.last_fortune_spin, serverData.paid_spin_count);
                 }
 
-                gameData.name = serverData.name && serverData.name.trim() ? serverData.name : 'store.pet_name_placeholder'
+                gameData.name = serverData.name && serverData.name.trim() ? serverData.name : ''
                 gameData.level = serverData.level
                 gameData.exp = serverData.exp
                 gameData.coins = serverData.coins
