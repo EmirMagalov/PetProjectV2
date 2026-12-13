@@ -1,4 +1,6 @@
 <script setup>
+import {isTapGameOpen} from "@/scripts/useGameStore.js";
+
 const props = defineProps({
   status: Boolean,
   text: String,
@@ -27,7 +29,7 @@ const props = defineProps({
 
 <template>
   <div
-      v-show="props.status"
+      v-show="props.status && !isTapGameOpen"
       class="absolute  whitespace-pre-line   top-0 text-shadow-sm text-shadow-black w-full h-full rounded-xl flex flex-col items-center justify-center font-bold text-2xl z-30 pointer-events-none"
       :class="[bgColor,textColor,bgColor?'backdrop-blur-xs':'']"
   >

@@ -1,8 +1,12 @@
 <script setup>
 import { ref, watch, onUnmounted } from "vue";
 import { addCoin } from "@/scripts/actions.js";
+import { addToCart } from "@/scripts/basket.js";
 import { addExp } from "@/scripts/level.js";
 import { APP_VERSION } from "@/scripts/imageVersion.js";
+
+const HEALTH_SERUM_CHANCE = 0.02; // 5%
+const BURGER_CHANCE = 0.09;       // 12%
 
 const props = defineProps({
   modelValue: {
@@ -35,11 +39,15 @@ const props = defineProps({
   },
   coinImg: {
     type: String,
-    default: "",
+    default: "/gamePlay/coin.webp",
   },
-  expImg: {
+  healthSerumImg: {
     type: String,
-    default: "",
+    default: "/Laboratory/serums/health_serum.webp",
+  },
+  burgerImg: {
+    type: String,
+    default: "/food/burger.webp",
   },
   avoidEl: {
     type: Object,
@@ -59,12 +67,6 @@ const COIN_REWARDS = [
   { amount: 100, weight: 7 },
 ];
 
-const EXP_REWARDS = [
-  { amount: 2, weight: 75 },
-  { amount: 10, weight: 18 },
-  { amount: 30, weight: 7 },
-];
-
 function pickWeightedAmount(pool) {
   const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
   let roll = Math.random() * totalWeight;
@@ -78,26 +80,39 @@ function pickWeightedAmount(pool) {
 const gameLayerRef = ref(null);
 const misses = ref(0);
 const score = ref(0);
-const activeTarget = ref(null); // { id, kind: 'coin' | 'exp', amount, x, y }
-const isRedFlash = ref(false);
+const activeTarget = ref(null); // { id, kind: 'coin' | 'health_serum' | 'burger', amount, label, x, y }
+const flashColor = ref(null); // 'green' | 'red' | null
+
+// Максимум по одному разу за один запуск игры
+const droppedHealthSerumThisRun = ref(false);
+const droppedBurgerThisRun = ref(false);
+let endExpGranted = false;
 
 let lifetimeTimer = null;
 let spawnTimer = null;
 let flashTimer = null;
 let seq = 0;
 
-function triggerRedFlash() {
+function resetRunState() {
+  misses.value = 0;
+  score.value = 0;
+  droppedHealthSerumThisRun.value = false;
+  droppedBurgerThisRun.value = false;
+  endExpGranted = false;
+}
+
+function triggerFlash(color, durationMs = 220) {
   if (flashTimer) {
     clearTimeout(flashTimer);
     flashTimer = null;
   }
-  isRedFlash.value = false;
+  flashColor.value = null;
   requestAnimationFrame(() => {
-    isRedFlash.value = true;
+    flashColor.value = color;
     flashTimer = setTimeout(() => {
-      isRedFlash.value = false;
+      flashColor.value = null;
       flashTimer = null;
-    }, 300);
+    }, durationMs);
   });
 }
 
@@ -127,14 +142,20 @@ function clearFocus() {
   emit("target-focus", { x: null, y: null, active: false });
 }
 
-function closeGame({ lost = false } = {}) {
+function grantEndExpIfNeeded() {
+  if (endExpGranted) return;
+  endExpGranted = true;
+  const expReward = score.value * 2;
+  if (expReward > 0) {
+    addExp(expReward);
+  }
+}
+
+function closeGame() {
   clearTimers();
   clearFocus();
-  misses.value = 0;
-  score.value = 0;
-  if (lost) {
-    triggerRedFlash();
-  }
+  grantEndExpIfNeeded();
+  resetRunState();
   emit("update:modelValue", false);
 }
 
@@ -146,9 +167,10 @@ function registerMiss() {
   clearFocus();
 
   misses.value += 1;
+  triggerFlash("red", misses.value >= props.missLimit ? 300 : 220);
 
   if (misses.value >= props.missLimit) {
-    closeGame({ lost: true });
+    closeGame();
     return;
   }
 
@@ -177,17 +199,39 @@ function isOverAvoidElement(x, y, canvasEl) {
   return x >= left && x <= right && y >= top && y <= bottom;
 }
 
+function pickTargetReward() {
+  const roll = Math.random();
+
+  if (!droppedHealthSerumThisRun.value && roll < HEALTH_SERUM_CHANCE) {
+    return { kind: "health_serum", amount: 1, label: "HP" };
+  }
+
+  if (
+      !droppedBurgerThisRun.value &&
+      roll >= HEALTH_SERUM_CHANCE &&
+      roll < HEALTH_SERUM_CHANCE + BURGER_CHANCE
+  ) {
+    return { kind: "burger", amount: 1, label: "🍔" };
+  }
+
+  return {
+    kind: "coin",
+    amount: pickWeightedAmount(COIN_REWARDS),
+    label: null,
+  };
+}
+
 function spawnTarget() {
   if (!props.modelValue) return;
 
   const minX = 28;
   const maxX = 272;
-  const minY = 42;
+  const minY = 44;
   const maxY = 230;
   const canvasEl = gameLayerRef.value?.parentElement || null;
 
   let x = 28;
-  let y = 42;
+  let y = 44;
 
   for (let attempt = 0; attempt < 25; attempt++) {
     const candidateX = Math.floor(minX + Math.random() * (maxX - minX));
@@ -199,18 +243,40 @@ function spawnTarget() {
     }
   }
 
-  const kind = Math.random() < 0.5 ? "coin" : "exp";
-  const amount = kind === "coin"
-      ? pickWeightedAmount(COIN_REWARDS)
-      : pickWeightedAmount(EXP_REWARDS);
+  const reward = pickTargetReward();
 
   seq += 1;
-  activeTarget.value = { id: seq, kind, amount, x, y };
+  activeTarget.value = {
+    id: seq,
+    kind: reward.kind,
+    amount: reward.amount,
+    label: reward.label,
+    x,
+    y,
+  };
   emit("target-focus", { x, y, active: true });
 
   lifetimeTimer = setTimeout(() => {
     registerMiss();
   }, getCurrentTargetLifetime());
+}
+
+function grantTargetReward(target) {
+  if (target.kind === "coin") {
+    addCoin(target.amount, target.x, target.y);
+    return;
+  }
+
+  if (target.kind === "health_serum") {
+    droppedHealthSerumThisRun.value = true;
+    addToCart("health_serum");
+    return;
+  }
+
+  if (target.kind === "burger") {
+    droppedBurgerThisRun.value = true;
+    addToCart("burger");
+  }
 }
 
 function handleHit() {
@@ -219,17 +285,14 @@ function handleHit() {
   clearTimeout(lifetimeTimer);
   lifetimeTimer = null;
 
-  const { kind, amount, x, y } = activeTarget.value;
+  const hitTarget = { ...activeTarget.value };
   clearFocus();
 
   score.value += 1;
   emit("score-change", score.value);
+  triggerFlash("green", 200);
 
-  if (kind === "coin") {
-    addCoin(amount, x, y);
-  } else {
-    addExp(amount,x,y);
-  }
+  grantTargetReward(hitTarget);
 
   spawnTimer = setTimeout(() => {
     if (props.modelValue) {
@@ -241,8 +304,7 @@ function handleHit() {
 function startNewRun() {
   clearTimers();
   clearFocus();
-  misses.value = 0;
-  score.value = 0;
+  resetRunState();
   spawnTarget();
 }
 
@@ -254,8 +316,8 @@ watch(
       } else {
         clearTimers();
         clearFocus();
-        misses.value = 0;
-        score.value = 0;
+        grantEndExpIfNeeded();
+        resetRunState();
       }
     },
     { immediate: true }
@@ -269,10 +331,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <!-- Мгновенная красная вспышка при проигрыше (вне v-if="modelValue", чтобы успела мигнуть при закрытии) -->
+  <!-- Мгновенная вспышка экрана: зелёная при попадании, красная при промахе -->
   <div
-      v-if="isRedFlash"
-      class="absolute inset-0 z-65 bg-red-600/45 pointer-events-none transition-opacity duration-150"
+      v-if="flashColor"
+      class="absolute inset-0 z-65 pointer-events-none transition-opacity duration-150"
+      :class="flashColor === 'green' ? 'bg-emerald-500/45' : 'bg-red-600/45'"
   />
 
   <div
@@ -286,23 +349,22 @@ onUnmounted(() => {
         class="absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-2 px-3 py-1 rounded-full bg-slate-950/65 backdrop-blur-xs border border-white/15 shadow-[0_4px_12px_rgba(0,0,0,0.35)] text-white text-[10.5px] font-bold tracking-wide"
     >
       <div class="flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.9)]"></span>
-        <span class="text-white/75 font-semibold">Счёт</span>
+        <span class="text-white/75 font-semibold">{{$t('tap_game.score')}}</span>
         <span class="text-amber-300 font-extrabold tabular-nums">{{ score }}</span>
       </div>
 
       <div class="h-3 w-px bg-white/15"></div>
 
       <div class="flex items-center gap-1.5">
-        <span class="text-white/75 font-semibold">Промахи</span>
+        <span class="text-white/75 font-semibold">{{$t('tap_game.misses')}}</span>
         <span
             class="px-1.5 py-0.5 rounded-md font-extrabold tabular-nums transition-colors"
             :class="misses > 0
-          ? 'bg-red-500/25 text-red-300 border border-red-400/30'
-          : 'bg-white/10 text-white/90'"
+            ? 'bg-red-500/25 text-red-300 border border-red-400/30'
+            : 'bg-white/10 text-white/90'"
         >
-      {{ misses }} / {{ missLimit }}
-    </span>
+          {{ misses }} / {{ missLimit }}
+        </span>
       </div>
     </div>
 
@@ -316,23 +378,34 @@ onUnmounted(() => {
         :class="
         activeTarget.kind === 'coin'
           ? 'bg-amber-400/95 border-2 border-yellow-100 text-amber-950 font-extrabold text-xs'
-          : 'bg-sky-400/95 border-2 border-white text-sky-950 font-extrabold text-xs'
+          : activeTarget.kind === 'health_serum'
+            ? 'bg-emerald-500/95 border-2 border-emerald-100 text-white font-extrabold text-[10px]'
+            : 'bg-orange-400/95 border-2 border-amber-100 text-amber-950 font-extrabold text-xs'
       "
     >
+      <template v-if="activeTarget.kind === 'coin' && coinImg">
+        <span>{{ activeTarget.amount }}</span>
+        <img
+            :src="`${coinImg}?v=${APP_VERSION}`"
+            alt="Coin"
+            class="w-4 h-4 object-contain pointer-events-none"
+        />
+      </template>
+
       <img
-          v-if="activeTarget.kind === 'coin' && coinImg"
-          :src="`${coinImg}?v=${APP_VERSION}`"
-          alt="Coin"
+          v-else-if="activeTarget.kind === 'health_serum' && healthSerumImg"
+          :src="`${healthSerumImg}?v=${APP_VERSION}`"
+          alt="Health Serum"
           class="w-7 h-7 object-contain pointer-events-none"
       />
       <img
-          v-else-if="activeTarget.kind === 'exp' && expImg"
-          :src="`${expImg}?v=${APP_VERSION}`"
-          alt="XP"
+          v-else-if="activeTarget.kind === 'burger' && burgerImg"
+          :src="`${burgerImg}?v=${APP_VERSION}`"
+          alt="Burger"
           class="w-7 h-7 object-contain pointer-events-none"
       />
       <span v-else>
-        +{{ activeTarget.amount }}
+        {{ activeTarget.kind === 'coin' ? `+${activeTarget.amount}` : activeTarget.label }}
       </span>
     </button>
   </div>

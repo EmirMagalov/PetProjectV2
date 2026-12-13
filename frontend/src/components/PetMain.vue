@@ -729,7 +729,7 @@ const seasonBgSrc = computed(() => {
                 {{ currentTime }}
               </div>
               <Thermostat/>
-              <div  class="absolute  z-70 w-2 right-20 top-23 " ref="pressButtonRef" v-if="isPressButtonVisible" @click.stop="togglePressButton">
+              <div v-if="isPressButtonVisible && (location==='home'|| location === 'food')"   class="absolute  z-70 w-2 right-20 top-23 " ref="pressButtonRef"  @click.stop="togglePressButton">
                 <img
 
                     :src="isTapGameOpen?`/gamePlay/lever_on.webp`:`/gamePlay/lever_off.webp`"

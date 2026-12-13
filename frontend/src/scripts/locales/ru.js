@@ -358,4 +358,8 @@ export default {
         weekday_sat: 'Сб',
         weekday_sun: 'Вс',
     },
+    tap_game:{
+        misses:'Промахи',
+        score:"Счет",
+    }
 }

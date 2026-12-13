@@ -1,10 +1,11 @@
 <script setup>
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {activeCoins, activeEnergy, activeExp, activeFood} from "@/scripts/actions.js";
+import {isTapGameOpen} from "@/scripts/useGameStore.js";
 </script>
 
 <template>
-  <div class="absolute z-25 inset-0 pointer-events-none overflow-hidden">
+  <div v-show="!isTapGameOpen" class="absolute z-25 inset-0 pointer-events-none overflow-hidden">
     <template v-for="group in activeCoins" :key="group.id">
       <div
           v-for="coin in group.coins"
@@ -26,7 +27,7 @@ import {activeCoins, activeEnergy, activeExp, activeFood} from "@/scripts/action
       </div>
     </template>
   </div>
-  <div class="absolute z-25 inset-0 pointer-events-none overflow-hidden">
+  <div v-show="!isTapGameOpen" class="absolute z-25 inset-0 pointer-events-none overflow-hidden">
     <template v-for="group in activeExp" :key="group.id">
       <div
           v-for="exp in group.exp"

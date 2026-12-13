@@ -367,4 +367,8 @@ export default {
         weekday_sat: 'Sat',
         weekday_sun: 'Sun',
     },
+    tap_game:{
+        misses:'Misses',
+        score:"Score",
+    }
 }
