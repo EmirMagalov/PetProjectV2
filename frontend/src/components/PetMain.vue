@@ -15,7 +15,7 @@ import i18n from "@/scripts/locales/i18n.js";
 import {
   gameData, blink, statusShower, statusFoam,
   location, tutorialStep, activeStatus, colorFoam, isTutorialCompleted,
-  showStatus, scale, isShopOpen, isForecastOpen
+  showStatus, scale, isShopOpen, isForecastOpen, isTapGameOpen
 } from "@/scripts/useGameStore.js";
 import {
   addCoin, comboClicks,
@@ -51,14 +51,52 @@ import WindyLeaves from "@/components/Decorations/WindyLeaves.vue";
 import WetherData from "@/components/WetherData.vue";
 import WeatherForecastModal from "@/components/WeatherForecastModal.vue";
 import Thermostat from "@/components/Decorations/Thermostat.vue";
+import TapDropMiniGame from "@/components/TapDropMiniGame.vue";
 
 let blinkInterval = null
 let lookInterval = null
 let isDragging = false
 
 
+const isPressButtonVisible = ref(true);
+const pressButtonRef = ref(null);
+
+function togglePressButton() {
+  if (!isTapGameOpen.value) {
+    isTapGameOpen.value = true;
+  } else {
+    isTapGameOpen.value = false;
+  }
+}
+
 const isLoading = ref(true);
+
 // === Адаптивное масштабирование под разные мобильные устройства ===
+function handleTargetFocus({x, y, active}) {
+  if (!active || x == null || y == null) {
+    pupilOffset.value = {x: 0, y: 0};
+    return;
+  }
+
+  // Центр персонажа на холсте 300x270
+  const centerX = 150;
+  const centerY = 135;
+  const dx = x - centerX;
+  const dy = y - centerY;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance === 0) {
+    pupilOffset.value = {x: 0, y: 0};
+    return;
+  }
+
+  // Ограничиваем смещение зрачков, чтобы не вылезали за границы глазниц
+  const maxOffset = 2;
+  const nx = (dx / distance) * Math.min(Math.abs(dx) * 0.05, maxOffset);
+  const ny = (dy / distance) * Math.min(Math.abs(dy) * 0.05, maxOffset);
+
+  pupilOffset.value = {x: nx, y: ny};
+}
 
 const BASE_WIDTH = 320
 const MOOD_COOLDOWN = 86400
@@ -678,7 +716,7 @@ const seasonBgSrc = computed(() => {
 
               <div
                   v-if="location==='home'|| location === 'food'"
-                  class="absolute right-11.5 top-25.5 z-10 text-[9.5px] leading-none text-red-600 font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
+                  class="absolute right-11.5 top-19 z-10 text-[9.5px] leading-none text-red-600 font-bold pointer-events-none scale-60 origin-right transition-all duration-500"
                   :class="{ 'drop-shadow-[0_0_6px_rgba(239,68,68,0.9)] text-red-500 brightness-125': gameData.sleep }"
               >
                 {{ currentTime }}
@@ -691,9 +729,25 @@ const seasonBgSrc = computed(() => {
                 {{ currentTime }}
               </div>
               <Thermostat/>
+              <div  class="absolute  z-70 w-2 right-20 top-23 " ref="pressButtonRef" v-if="isPressButtonVisible" @click.stop="togglePressButton">
+                <img
+
+                    :src="isTapGameOpen?`/gamePlay/lever_on.webp`:`/gamePlay/lever_off.webp`"
+                    class="w-full h-full"
+                    alt="lever"
+                />
+
+              </div>
 
 
 
+              <TapDropMiniGame
+                  v-model="isTapGameOpen"
+                  :avoid-el="pressButtonRef"
+                  :target-lifetime-ms="1600"
+                  :spawn-delay-ms="650"
+                  @target-focus="handleTargetFocus"
+              />
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
                 <div class="relative flex items-center justify-center p-12">
                   <!-- Ореол света ночника -->
@@ -783,7 +837,6 @@ const seasonBgSrc = computed(() => {
                   </Transition>
 
 
-
                   <PetFoam :status-foam="statusFoam" :status-shower="statusShower" :bg-color="colorFoam"/>
 
                   <PetShower :status-shower="statusShower" :x="showerX" :y="showerY"/>
@@ -817,7 +870,7 @@ const seasonBgSrc = computed(() => {
   <PetActivity/>
   <moodModal v-if="!showGeoPromptModal && !showGeoOverlay"/>
   <ShopModal :is-open="isShopOpen" @close="isShopOpen = false"/>
-  <WeatherForecastModal v-model="isForecastOpen" @close="isForecastOpen = false" />
+  <WeatherForecastModal v-model="isForecastOpen" @close="isForecastOpen = false"/>
 </template>
 
 <style scoped>

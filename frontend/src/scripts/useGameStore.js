@@ -40,6 +40,7 @@ export const statusFoam = ref(localStorage.getItem('pet_statusFoam') === 'true')
 export const colorFoam = ref(localStorage.getItem('pet_colorFoam') || 'bg-white/70')
 export const foamOffset = ref(Number(localStorage.getItem('pet_foamOffset')) || 0)
 export const scale = ref(1)
+export const isTapGameOpen = ref(false);
 // Автоматически сохраняем при любом изменении
 watch(statusFoam, (newValue) => {
     localStorage.setItem('pet_statusFoam', newValue)

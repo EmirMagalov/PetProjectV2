@@ -1,6 +1,6 @@
 <script setup>
 
-import {gameData, showMoodModal} from "@/scripts/useGameStore.js";
+import {gameData, isTapGameOpen, showMoodModal} from "@/scripts/useGameStore.js";
 import {currentBet} from "@/scripts/saloonScripts/twentyOneGame.js";
 import i18n from "@/scripts/locales/i18n.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
@@ -61,7 +61,7 @@ function Match3Game() {
 </script>
 
 <template>
-  <div v-show="gameData.level>1 && !gameData.isGameOver" class="absolute gap-1.5 flex flex-col right-1 top-28 select-none">
+  <div v-show="gameData.level>1 && !gameData.isGameOver && !isTapGameOpen" class="absolute gap-1.5 flex flex-col right-1 top-28 select-none">
 
     <!-- Колесо фортуны -->
     <div @click="openFortuneFromButton()" class="bg-purple-300/50 overflow-hidden rounded-full border-2 border-purple-400 cursor-pointer shadow-md active:scale-95 transition-transform">
