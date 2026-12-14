@@ -367,7 +367,9 @@ export function handleMultiTouch(event) {
     // }
 }
 
-export function spawnHeart(x = 160, y = 135) {
+export function spawnHeart() {
+    let x = 160, y =  lifeStage.value === 'adult'? 110:135
+
     if (!isTutorialCompleted.value && tutorialStep.value !== 4){
         return;
     }
