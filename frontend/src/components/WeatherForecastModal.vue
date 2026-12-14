@@ -54,8 +54,13 @@ const forecastDays = computed(() => {
   const list = weatherData.value?.forecast;
   return Array.isArray(list) ? list.slice(0, 10) : [];
 });
-
+function resetFlippedDays() {
+  if (flippedDays.value.size > 0) {
+    flippedDays.value = new Set();
+  }
+}
 function closeModal() {
+  resetFlippedDays();
   emit("update:modelValue", false);
   emit("close");
 }

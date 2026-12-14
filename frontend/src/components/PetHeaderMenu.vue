@@ -178,10 +178,10 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
                     v-for="(i, idx) in maxLives"
                     :key="i"
                     :class="[
-        idx > 0 ? '-ml-1' : '',
+        idx > 0 && maxLives >= 3 ? '-ml-1' : null,
         i <= gameData.lives && gameData.lives <= 1 ? 'heart-fan-pulse' : ''
       ]"
-                    :style="getFanStyle(idx, maxLives)"
+                    :style="maxLives >= 3 ? getFanStyle(idx, maxLives) : null"
                 >
                   <img
                       :src="i <= gameData.lives ? `/gamePlay/heart.webp?v=${APP_VERSION}` : `/gamePlay/heart_empty.webp?v=${APP_VERSION}`"

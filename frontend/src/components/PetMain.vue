@@ -192,6 +192,23 @@ function handlePointerDown(event) {
       return
     }
   }
+
+  const thermostatTrigger = document.querySelector('[data-thermostat-trigger]')
+  if (thermostatTrigger && location.value === 'bedroom') {
+    const rect = thermostatTrigger.getBoundingClientRect()
+    if (
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      thermostatTrigger.dispatchEvent(new MouseEvent('click', {bubbles: false, cancelable: true}))
+      return
+    }
+  }
+
   isDragging = true
   handleMultiTouch(event)
   updateEyeLook(event)

@@ -5,6 +5,7 @@ import { gameData, isForecastOpen, location } from "@/scripts/useGameStore.js";
 
 <template>
   <div
+
       v-show="currentTemp"
       v-if="location === 'home' || location === 'food'"
       @click.stop="isForecastOpen = true"
@@ -30,10 +31,11 @@ import { gameData, isForecastOpen, location } from "@/scripts/useGameStore.js";
     </div>
   </div>
   <div
+      data-thermostat-trigger
       v-show="currentTemp"
       v-if="location==='bedroom'"
       @click.stop="isForecastOpen = true"
-      class="absolute right-27 top-16 z-15 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
+      class="absolute right-27 top-16 z-10 pointer-events-auto cursor-pointer scale-60 origin-right transition-all duration-500"
 
   >
     <div
