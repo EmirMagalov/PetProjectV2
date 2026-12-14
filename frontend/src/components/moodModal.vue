@@ -389,15 +389,15 @@ function handleOutsideClick(event) {
 onMounted(() => {
   document.addEventListener("pointerdown", handleOutsideClick);
   fetchStats();
-  scheduleMoodQueue();
+  // scheduleMoodQueue();
 });
 
 onUnmounted(() => {
   clearStepTimer();
-  if (openMoodTimer) {
-    clearTimeout(openMoodTimer);
-    openMoodTimer = null;
-  }
+  // if (openMoodTimer) {
+  //   clearTimeout(openMoodTimer);
+  //   openMoodTimer = null;
+  // }
   releaseModal("mood");
   document.removeEventListener("pointerdown", handleOutsideClick);
 });

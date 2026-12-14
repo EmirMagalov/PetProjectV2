@@ -124,7 +124,7 @@ export const defaultGameData = {
     addictionStreak: 0,
     lastAddictionTime: 0,
     isFat: false,
-    funLevel: 0,
+    funLevel: 50,
     isPooped: false,
     badStatsMinutes: 0,
     unlockedHeads: [],

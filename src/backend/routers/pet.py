@@ -195,6 +195,7 @@ async def reset_pet(data: dict):
     pet.lives = 3
     pet.food_level = 50.0
     pet.energy = 50.0
+    pet.fun_level = 50.0
     pet.stinky = False
     pet.sleep = False
     pet.sleep_end_time = 0.0
@@ -217,6 +218,7 @@ async def reset_pet(data: dict):
     pet.poop_notified = False
     pet.stinky_notified = False
     pet.sick_notified = False
+
     if getattr(pet, "lat", None) == "":
         pet.lat = None  # или 0.0, если поле не nullable
 

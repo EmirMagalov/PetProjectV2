@@ -1,6 +1,6 @@
 <script setup>
 import {computed, ref, watch, onMounted, onUnmounted} from "vue";
-import {isTapGameOpen, location} from "@/scripts/useGameStore.js";
+import {gameData, isTapGameOpen, isTutorialCompleted, location} from "@/scripts/useGameStore.js";
 import TapDropMiniGame from "@/components/TapDropMiniGame.vue";
 import {pupilOffset} from "@/scripts/actions.js";
 
@@ -143,7 +143,7 @@ onUnmounted(() => {
 
 <template>
   <div
-      v-if="location === 'home' || location === 'food'"
+      v-if="gameData.level>1 && isTutorialCompleted && (location === 'home' || location === 'food')"
       ref="pressButtonRef"
       @click.stop="togglePressButton"
       class="absolute z-25 right-20 top-3 flex flex-row items-center gap-1 select-none"
