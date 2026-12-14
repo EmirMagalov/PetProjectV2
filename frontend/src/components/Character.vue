@@ -279,7 +279,7 @@ function getEggsAsset() {
   >
     <img :src="getEggsAsset()" alt="Egg" class="pointer-events-none" />
   </div>
-  <div class="absolute bottom-2 z-50 w-20" @click="isNoteOpen = true" v-else >
+  <div class="absolute bottom-2 z-30 w-20" @click="isNoteOpen = true" v-else >
     <img
         class="w-full h-full cursor-pointer animate-opacity transition-transform duration-150 hover:scale-105 active:scale-95"
         :src="`/gamePlay/a_note_on_the_floor.webp?v=${APP_VERSION}`"
