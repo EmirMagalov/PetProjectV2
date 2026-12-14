@@ -1,5 +1,5 @@
 <script setup>
-import {ref, watch, onUnmounted, nextTick} from "vue";
+import { ref, watch, onUnmounted, nextTick } from "vue";
 import { addCoin } from "@/scripts/actions.js";
 import { addToCart } from "@/scripts/basket.js";
 import { addExp } from "@/scripts/level.js";
@@ -7,6 +7,7 @@ import { APP_VERSION } from "@/scripts/imageVersion.js";
 
 const HEALTH_SERUM_CHANCE = 0.02; // 5%
 const BURGER_CHANCE = 0.09;       // 12%
+const BEST_SCORE_STORAGE_KEY = "tap_game_best_score";
 
 const props = defineProps({
   modelValue: {
@@ -67,6 +68,21 @@ const COIN_REWARDS = [
   { amount: 100, weight: 7 },
 ];
 
+function loadBestScore() {
+  try {
+    const saved = Number(localStorage.getItem(BEST_SCORE_STORAGE_KEY));
+    return Number.isFinite(saved) && saved > 0 ? Math.floor(saved) : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function saveBestScore(value) {
+  try {
+    localStorage.setItem(BEST_SCORE_STORAGE_KEY, String(value));
+  } catch (e) {}
+}
+
 function pickWeightedAmount(pool) {
   const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0);
   let roll = Math.random() * totalWeight;
@@ -80,6 +96,7 @@ function pickWeightedAmount(pool) {
 const gameLayerRef = ref(null);
 const misses = ref(0);
 const score = ref(0);
+const bestScore = ref(loadBestScore());
 const activeTarget = ref(null); // { id, kind: 'coin' | 'health_serum' | 'burger', amount, label, x, y }
 const flashColor = ref(null); // 'green' | 'red' | null
 
@@ -291,6 +308,11 @@ function handleHit() {
   clearFocus();
 
   score.value += 1;
+  if (score.value > bestScore.value) {
+    bestScore.value = score.value;
+    saveBestScore(bestScore.value);
+  }
+
   emit("score-change", score.value);
   triggerFlash("green", 200);
 
@@ -350,19 +372,25 @@ onUnmounted(() => {
   >
     <div
         @pointerdown.stop
-        class="absolute top-2 left-2.5 right-2.5 flex items-center justify-between gap-2 px-3 py-1 rounded-full bg-slate-950/65 backdrop-blur-xs border border-white/15 shadow-[0_4px_12px_rgba(0,0,0,0.35)] text-white text-[10.5px] font-bold tracking-wide"
+        class="absolute top-0 left-2.5 right-2.5 flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/65 backdrop-blur-xs border border-white/15 shadow-[0_4px_12px_rgba(0,0,0,0.35)] text-white text-[10px] font-bold tracking-wide whitespace-nowrap overflow-hidden"
     >
-      <div class="flex items-center gap-1.5">
-        <span class="text-white/75 font-semibold">{{$t('tap_game.score')}}</span>
-        <span class="text-amber-300 font-extrabold tabular-nums">{{ score }}</span>
+      <div class="flex items-center gap-1.5 whitespace-nowrap shrink-0 min-w-0">
+        <div class="flex items-center gap-1 whitespace-nowrap shrink-0">
+          <span class="text-white/75 font-semibold whitespace-nowrap">{{ $t('tap_game.score') }}</span>
+          <span class="text-amber-300 font-extrabold tabular-nums whitespace-nowrap">{{ score }}</span>
+        </div>
+
+        <span class="text-amber-200/85 text-[9.5px] font-bold tabular-nums whitespace-nowrap shrink-0">
+          ({{ $t('tap_game.highscore') }} {{ bestScore }})
+        </span>
       </div>
 
-      <div class="h-3 w-px bg-white/15"></div>
+      <div class="h-3 w-px bg-white/15 shrink-0"></div>
 
-      <div class="flex items-center gap-1.5">
-        <span class="text-white/75 font-semibold">{{$t('tap_game.misses')}}</span>
+      <div class="flex items-center gap-1 whitespace-nowrap shrink-0">
+        <span class="text-white/75 font-semibold whitespace-nowrap">{{ $t('tap_game.misses') }}</span>
         <span
-            class="px-1.5 py-0.5 rounded-md font-extrabold tabular-nums transition-colors"
+            class="px-1.5 py-0.5 rounded-md font-extrabold tabular-nums whitespace-nowrap shrink-0 transition-colors"
             :class="misses > 0
             ? 'bg-red-500/25 text-red-300 border border-red-400/30'
             : 'bg-white/10 text-white/90'"

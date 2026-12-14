@@ -238,7 +238,7 @@ export default {
         miss: "MISS!",
         menu_title: "Catch Food",
         menu_subtitle: "Catch falling food in the cart!",
-        highscore: "Highscore:",
+        highscore: "High score:",
         play_btn: "Play",
         game_over: "Game Over!",
         earned_coins: "Coins earned:",
@@ -249,7 +249,7 @@ export default {
         loading: "Jump-Jump...",
         hit_head: "Hit head!",
         passing_success: "Into the bun! Excellent!",
-        highscore: "Highscore:",
+        highscore: "High score:",
         level: "Level",
         flips: "Flips:",
         menu_title: "Sausage Riot",
@@ -370,5 +370,6 @@ export default {
     tap_game:{
         misses:'Misses',
         score:"Score",
+        highscore: "High score:",
     }
 }

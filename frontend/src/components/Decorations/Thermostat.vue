@@ -1,7 +1,6 @@
 <script setup>
 import {currentTemp} from "@/scripts/weather.js";
-import {gameData, isForecastOpen} from "@/scripts/useGameStore.js";
-import {location} from "@/scripts/useGameStore.js";
+import { gameData, isForecastOpen, location } from "@/scripts/useGameStore.js";
 </script>
 
 <template>

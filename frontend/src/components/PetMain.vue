@@ -52,6 +52,7 @@ import WeatherForecastModal from "@/components/WeatherForecastModal.vue";
 import Thermostat from "@/components/Decorations/Thermostat.vue";
 
 import Lever from "@/components/Lever.vue";
+import Event from "@/components/Decorations/Event.vue";
 
 let blinkInterval = null
 let lookInterval = null
@@ -693,7 +694,7 @@ const seasonBgSrc = computed(() => {
               </div>
               <Thermostat/>
               <Lever/>
-
+              <Event/>
 
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
                 <div class="relative flex items-center justify-center p-12">
@@ -712,7 +713,7 @@ const seasonBgSrc = computed(() => {
                 </div>
               </div>
 
-              <!-- 🎃 ТЫКВА с замедленным и плавным ночным переходом (3 секунды) -->
+
 
 
               <!-- Монетки / Опыт -->

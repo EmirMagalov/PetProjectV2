@@ -361,5 +361,6 @@ export default {
     tap_game:{
         misses:'Промахи',
         score:"Счет",
+        highscore: "Рекорд:",
     }
 }

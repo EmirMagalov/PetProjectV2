@@ -5,7 +5,7 @@ import TapDropMiniGame from "@/components/TapDropMiniGame.vue";
 import {pupilOffset} from "@/scripts/actions.js";
 
 const LEVER_COOLDOWN_STORAGE_KEY = "tap_game_lever_cooldown_end_at";
-const LEVER_COOLDOWN_MS = 10 * 1000;
+const LEVER_COOLDOWN_MS = 20 * 1000;
 
 const pressButtonRef = ref(null);
 const leverCooldownRemainingMs = ref(0);
@@ -146,7 +146,7 @@ onUnmounted(() => {
       v-if="location === 'home' || location === 'food'"
       ref="pressButtonRef"
       @click.stop="togglePressButton"
-      class="absolute z-25 right-20 top-23 flex flex-row items-center gap-1 select-none"
+      class="absolute z-25 right-20 top-3 flex flex-row items-center gap-1 select-none"
       :class="isLeverCoolingDown && !isTapGameOpen ? 'cursor-not-allowed opacity-85' : 'cursor-pointer'"
   >
     <img
@@ -156,12 +156,12 @@ onUnmounted(() => {
     />
 
     <div
-        v-if="isLeverCoolingDown && !isTapGameOpen"
-        class="w-1 h-6 absolute -right-1 rounded-full bg-black/45 overflow-hidden border border-white/25 flex items-end pointer-events-none"
+        class="w-1 h-3 absolute top-5 -right-1.5 rounded-full bg-emerald-400 overflow-hidden pointer-events-none"
     >
       <div
-          class="w-full bg-amber-400 transition-[height] duration-75 ease-linear"
-          :style="{ height: `${leverCooldownProgress}%` }"
+          v-if="isLeverCoolingDown && !isTapGameOpen"
+          class="w-full h-full bg-red-500 transition-transform duration-75 ease-linear"
+          :style="{ transform: `translateY(${100 - leverCooldownProgress}%)` }"
       />
     </div>
   </div>

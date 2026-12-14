@@ -56,7 +56,7 @@ function handleBlur() {
               @click="startEditing"
               class="absolute  p-2.5 inset-0 text-white text-shadow-xs text-shadow-black w-full min-w-0 flex font-bold items-start justify-center text-[7px] leading-tight break-all cursor-pointer select-none"
           >
-            {{ $t(gameData.name) }}
+            {{ gameData.name?gameData.name: $t('store.pet_name_placeholder')}}
           </div>
 
           <!-- Редактирование -->
