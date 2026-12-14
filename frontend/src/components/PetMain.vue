@@ -38,65 +38,28 @@ import Character from "@/components/Character.vue";
 import CharacterBedRoom from "@/components/CharacterBedRoom.vue";
 import MoodModal from "@/components/moodModal.vue";
 import {
-  currentTemp,
   fetchWeather,
   geoPermissionState,
-  geoSkipped, getDayAndMonth, hasSavedCoords,
+  geoSkipped, hasSavedCoords,
   resetGeoSkip,
   skipGeo, syncCoordsFromBackend,
   weatherData,
   weatherFlags
 } from "@/scripts/weather.js";
 import WindyLeaves from "@/components/Decorations/WindyLeaves.vue";
-import WetherData from "@/components/WetherData.vue";
+import WeatherData from "@/components/WeatherData.vue";
 import WeatherForecastModal from "@/components/WeatherForecastModal.vue";
 import Thermostat from "@/components/Decorations/Thermostat.vue";
-import TapDropMiniGame from "@/components/TapDropMiniGame.vue";
+
+import Lever from "@/components/Lever.vue";
 
 let blinkInterval = null
 let lookInterval = null
 let isDragging = false
 
 
-const isPressButtonVisible = ref(true);
-const pressButtonRef = ref(null);
-
-function togglePressButton() {
-  if (!isTapGameOpen.value) {
-    isTapGameOpen.value = true;
-  } else {
-    isTapGameOpen.value = false;
-  }
-}
-
 const isLoading = ref(true);
 
-// === Адаптивное масштабирование под разные мобильные устройства ===
-function handleTargetFocus({x, y, active}) {
-  if (!active || x == null || y == null) {
-    pupilOffset.value = {x: 0, y: 0};
-    return;
-  }
-
-  // Центр персонажа на холсте 300x270
-  const centerX = 150;
-  const centerY = 135;
-  const dx = x - centerX;
-  const dy = y - centerY;
-  const distance = Math.hypot(dx, dy);
-
-  if (distance === 0) {
-    pupilOffset.value = {x: 0, y: 0};
-    return;
-  }
-
-  // Ограничиваем смещение зрачков, чтобы не вылезали за границы глазниц
-  const maxOffset = 2;
-  const nx = (dx / distance) * Math.min(Math.abs(dx) * 0.05, maxOffset);
-  const ny = (dy / distance) * Math.min(Math.abs(dy) * 0.05, maxOffset);
-
-  pupilOffset.value = {x: nx, y: ny};
-}
 
 const BASE_WIDTH = 320
 const MOOD_COOLDOWN = 86400
@@ -659,7 +622,7 @@ const seasonBgSrc = computed(() => {
                       class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
                       :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-                  <WetherData/>
+                  <WeatherData/>
                   <img
                       :src="seasonBgSrc"
                       id="season-bg"
@@ -686,7 +649,7 @@ const seasonBgSrc = computed(() => {
                       class="w-[320px] h-[270px] relative z-5 sleep-fade-filter"
                       :style="{ filter: gameData.sleep ? 'brightness(0.3)' : 'brightness(1)' }"
                   />
-                  <WetherData/>
+                  <WeatherData/>
                   <img
                       :src="seasonBgSrc"
                       id="season-bg"
@@ -729,25 +692,9 @@ const seasonBgSrc = computed(() => {
                 {{ currentTime }}
               </div>
               <Thermostat/>
-              <div v-if="isPressButtonVisible && (location==='home'|| location === 'food')"   class="absolute  z-70 w-2 right-20 top-23 " ref="pressButtonRef"  @click.stop="togglePressButton">
-                <img
-
-                    :src="isTapGameOpen?`/gamePlay/lever_on.webp`:`/gamePlay/lever_off.webp`"
-                    class="w-full h-full"
-                    alt="lever"
-                />
-
-              </div>
+              <Lever/>
 
 
-
-              <TapDropMiniGame
-                  v-model="isTapGameOpen"
-                  :avoid-el="pressButtonRef"
-                  :target-lifetime-ms="1600"
-                  :spawn-delay-ms="650"
-                  @target-focus="handleTargetFocus"
-              />
               <div v-if="gameData.sleep && location === 'bedroom'" class="absolute top-6 left-19">
                 <div class="relative flex items-center justify-center p-12">
                   <!-- Ореол света ночника -->
@@ -785,7 +732,33 @@ const seasonBgSrc = computed(() => {
                   :height="activeStatus.height"
                   class="pointer-events-auto"
               />
+              <Transition name="combo-fade">
+                <div
+                    v-if="isComboAnimating && isTutorialCompleted"
+                    class="absolute right-30 top-30 select-none z-50 animate-float-combo pointer-events-none"
+                    :class="activeComboMeta.sizeClass"
+                >
+                  <div
+                      class="w-full h-full relative"
+                      :class="{ 'combo-level-burst': isComboUpgrading }"
+                  >
+                    <!-- Тёмная подложка -->
+                    <img
+                        :src="activeComboMeta.src"
+                        class="absolute inset-0 w-full h-full brightness-45 object-contain"
+                        alt="combo-bg"
+                    />
+                    <!-- Заполняемый слой по прогрессу -->
+                    <img
+                        :src="activeComboMeta.src"
+                        class="absolute inset-0 w-full h-full transition-all brightness-110 duration-75 ease-linear object-contain"
 
+                        :style="{ clipPath: `inset(${getClipInset(activeComboMeta.progress)})` }"
+                        alt="combo-fill"
+                    />
+                  </div>
+                </div>
+              </Transition>
               <!-- Зона персонажа (исправлены классы transition и синтаксис :class) -->
               <div
                   id="tutorial-pet"
@@ -808,33 +781,6 @@ const seasonBgSrc = computed(() => {
 
                 <!-- Оверлеи и элементы поверх персонажа -->
                 <div class="absolute inset-0 w-full h-full pointer-events-none">
-                  <Transition name="combo-fade">
-                    <div
-                        v-if="isComboAnimating && isTutorialCompleted"
-                        class="absolute right-30 top-30 select-none z-50 animate-float-combo pointer-events-none"
-                        :class="activeComboMeta.sizeClass"
-                    >
-                      <div
-                          class="w-full h-full relative"
-                          :class="{ 'combo-level-burst': isComboUpgrading }"
-                      >
-                        <!-- Тёмная подложка -->
-                        <img
-                            :src="activeComboMeta.src"
-                            class="absolute inset-0 w-full h-full brightness-45 object-contain"
-                            alt="combo-bg"
-                        />
-                        <!-- Заполняемый слой по прогрессу -->
-                        <img
-                            :src="activeComboMeta.src"
-                            class="absolute inset-0 w-full h-full transition-all brightness-110 duration-75 ease-linear object-contain"
-
-                            :style="{ clipPath: `inset(${getClipInset(activeComboMeta.progress)})` }"
-                            alt="combo-fill"
-                        />
-                      </div>
-                    </div>
-                  </Transition>
 
 
                   <PetFoam :status-foam="statusFoam" :status-shower="statusShower" :bg-color="colorFoam"/>

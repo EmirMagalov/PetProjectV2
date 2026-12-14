@@ -11,7 +11,7 @@ import {
   showHunger,
   sleepTimeRemaining,
   statusFoam, location, handleRestart, lowEnergy, activeTab, tutorialStep, nextTutorialStep,
-  isAdmin, energyFull
+  isAdmin, energyFull, currentDraggedItem
 } from "@/scripts/useGameStore.js";
 import {goSleep} from "@/scripts/actions.js";
 import {
@@ -190,7 +190,8 @@ watch(serumEl, (newEl) => {
         <div id="tutorial-shampoo" @click="nextBathItem()"
              class="border-gray-300 h-25 justify-center flex flex-col relative items-center p-2 rounded-3xl border-2 bg-[#f7c9a5]/34 cursor-pointer">
           <img class="absolute top-0 right-3" src="/signs/two_lines.svg" width="20" alt="">
-          <div v-show="gameData.sick && !statusFoam" class="absolute -left-2 pointer-events-none w-16 opacity-50 animate-pulse z-20"><img
+          <div v-show="gameData.sick && !statusFoam"
+               class="absolute -left-2 pointer-events-none w-16 opacity-50 animate-pulse z-20"><img
               :src="`/gamePlay/thermometer.webp?v=${APP_VERSION}`" alt=""></div>
           <template v-if="bathCartList.length === 0">
             <div
@@ -199,7 +200,8 @@ watch(serumEl, (newEl) => {
                 :style="{backgroundImage: `url('/Bath/soap.webp?v=${APP_VERSION}')`}"></div>
           </template>
           <template v-else>
-            <div class="relative w-[70px] h-[70px]" :class="(!isDraggingMain && (gameData.stinky || foamBubbles.length > 0) && !statusFoam && !gameData.sick)? 'animate-pulse':''">
+            <div class="relative w-[70px] h-[70px]"
+                 :class="(!isDraggingMain && (gameData.stinky || foamBubbles.length > 0) && !statusFoam && !gameData.sick)? 'animate-pulse':''">
               <!-- 1. Призрак шампуня (лежит строго в 0,0 под основным элементом) -->
               <div
                   v-show="!feedStatus"
@@ -272,12 +274,16 @@ watch(serumEl, (newEl) => {
                   ref="foodEl"
                   style="touch-action: none; will-change: transform;"
                   :style="{ 'background-image': currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
-                  class="relative z-15 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
-
+                  class="relative  flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  :class="
+                currentDraggedItem === 'serum'
+                  ? 'z-15 opacity-30 pointer-events-none'
+                  : 'z-25 opacity-100'
+              "
               ></div>
             </div>
 
-            <div v-show="foodWarning" class="absolute w-20 opacity-50 animate-pulse pointer-events-none z-20">
+            <div v-show="foodWarning" class="absolute w-20 opacity-50 animate-pulse pointer-events-none z-25">
               <img :src="`/gamePlay/warning_icons.webp?v=${APP_VERSION}`" alt="">
             </div>
           </template>
@@ -325,7 +331,12 @@ watch(serumEl, (newEl) => {
                   ref="serumEl"
                   style="touch-action: none; will-change: transform;"
                   :style="{ 'background-image': currentSerumImage ? `url('${currentSerumImage}')` : 'none' }"
-                  class="relative z-15 flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  class="relative  flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  :class="
+      currentDraggedItem === 'food'
+        ? 'z-15 opacity-30 pointer-events-none'
+        : 'z-25 opacity-100'
+    "
               ></div>
             </div>
           </template>

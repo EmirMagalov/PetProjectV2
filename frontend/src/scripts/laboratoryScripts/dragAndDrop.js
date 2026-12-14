@@ -20,6 +20,7 @@ export const lastCrafted = ref(null);
 export const lastCraftedQuantity = ref(1);
 export const serumEl = ref(null);
 export const isDraggingLaboratory = ref(false);
+export const activeDraggingIngredientId = ref(null)
 let actionTimer = null
 let currentHoveredItem = null;
 let craftTimer = null;
@@ -41,8 +42,9 @@ export function initIngredientInteract(el, itemData, isDraggingRef) {
         listeners: {
             start(event) {
                 clearActionTimer()
-                currentDraggedItem.value = 'food'
-                foodConsumedByPipe.value = false
+                currentDraggedItem.value = 'ingredient'
+                activeDraggingIngredientId.value = itemData.id
+                // foodConsumedByPipe.value = false
                 // event.target.style.zIndex = '150'
             },
             move(event) {
@@ -69,7 +71,7 @@ export function initIngredientInteract(el, itemData, isDraggingRef) {
                 if (isDraggingRef) isDraggingRef.value = false // Выключаем призрак
                 ingredientEnd(itemData)
                 resetEyeLook(600)
-
+                activeDraggingIngredientId.value = null
                 target.style.transition = 'none'
                 target.style.transform = 'translate(0px, 0px)'
                 target.setAttribute('data-x', 0)
@@ -91,7 +93,7 @@ export function initSerumInteract(el) {
             start(event) {
                 clearActionTimer()
                 isDraggingLaboratory.value = true
-                currentDraggedItem.value = 'food'
+                currentDraggedItem.value = 'serum'
                 foodConsumedByPipe.value = false
                 // event.target.style.zIndex = '150'
             },

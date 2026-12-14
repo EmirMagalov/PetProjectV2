@@ -4,6 +4,7 @@ import {ingredientList} from "@/scripts/laboratoryScripts/ingredientItems.js";
 import {getItemCost, handleItemClick, lastBought, lastBoughtQuantity} from "@/scripts/shop.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {
+  activeDraggingIngredientId,
   getAvailableIngredientCount,
   getPurchasedItem,
   getTotalIngredientCount, initSerumInteract
@@ -57,9 +58,17 @@ function getIngredient(id) {
         </p>
 
         <div v-if="getPurchasedItem(item.id)" class="w-full flex flex-col items-center relative">
-          <IngredientItem :item="getPurchasedItem(item.id)"/>
-
-
+          <IngredientItem
+              :item="getPurchasedItem(item.id)"
+              class="transition-opacity duration-150"
+              :class="
+        activeDraggingIngredientId &&
+        activeDraggingIngredientId !== item.id &&
+        getAvailableIngredientCount(item.id) > 0
+          ? 'opacity-35 pointer-events-none'
+          : 'opacity-100'
+      "
+          />
         </div>
 
         <div v-else class="w-full flex flex-col items-center">

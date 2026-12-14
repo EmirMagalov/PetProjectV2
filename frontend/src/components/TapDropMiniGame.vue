@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onUnmounted } from "vue";
+import {ref, watch, onUnmounted, nextTick} from "vue";
 import { addCoin } from "@/scripts/actions.js";
 import { addToCart } from "@/scripts/basket.js";
 import { addExp } from "@/scripts/level.js";
@@ -187,14 +187,16 @@ function isOverAvoidElement(x, y, canvasEl) {
 
   const canvasRect = canvasEl.getBoundingClientRect();
   const btnRect = targetEl.getBoundingClientRect();
+  if (!canvasRect.width || !canvasRect.height) return false;
 
-  const scaleX = canvasRect.width ? 300 / canvasRect.width : 1;
-  const scaleY = canvasRect.height ? 270 / canvasRect.height : 1;
+  const scaleX = 300 / canvasRect.width;
+  const scaleY = 270 / canvasRect.height;
+  const pad = 36;
 
-  const left = (btnRect.left - canvasRect.left) * scaleX - 26;
-  const right = (btnRect.right - canvasRect.left) * scaleX + 26;
-  const top = (btnRect.top - canvasRect.top) * scaleY - 26;
-  const bottom = (btnRect.bottom - canvasRect.top) * scaleY + 26;
+  const left = (btnRect.left - canvasRect.left) * scaleX - pad;
+  const right = (btnRect.right - canvasRect.left) * scaleX + pad;
+  const top = (btnRect.top - canvasRect.top) * scaleY - pad;
+  const bottom = (btnRect.bottom - canvasRect.top) * scaleY + pad;
 
   return x >= left && x <= right && y >= top && y <= bottom;
 }
@@ -301,10 +303,12 @@ function handleHit() {
   }, getCurrentSpawnDelay());
 }
 
-function startNewRun() {
+async function startNewRun() {
   clearTimers();
   clearFocus();
   resetRunState();
+  await nextTick();
+  if (!props.modelValue) return;
   spawnTarget();
 }
 
@@ -334,7 +338,7 @@ onUnmounted(() => {
   <!-- Мгновенная вспышка экрана: зелёная при попадании, красная при промахе -->
   <div
       v-if="flashColor"
-      class="absolute inset-0 z-65 pointer-events-none transition-opacity duration-150"
+      class="absolute inset-0 z-30 pointer-events-none transition-opacity duration-150"
       :class="flashColor === 'green' ? 'bg-emerald-500/45' : 'bg-red-600/45'"
   />
 
@@ -342,7 +346,7 @@ onUnmounted(() => {
       ref="gameLayerRef"
       v-if="modelValue"
       @pointerdown.stop
-      class="absolute inset-0 z-60 pointer-events-auto select-none touch-none"
+      class="absolute inset-0 z-20 pointer-events-auto select-none touch-none"
   >
     <div
         @pointerdown.stop

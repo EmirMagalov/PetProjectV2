@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { useBallPhysics } from '@/scripts/ballPhysics.js';
 import { APP_VERSION } from '@/scripts/imageVersion.js';
-import { gameData, scale } from "@/scripts/useGameStore.js";
+import {gameData, isTapGameOpen, scale} from "@/scripts/useGameStore.js";
 
 const ballEl = ref(null);
 const containerEl = ref(null);
@@ -59,7 +59,8 @@ onUnmounted(() => {
       v-if="Number(gameData.level) > 1"
       @click="kickBall"
       style="touch-action: none; will-change: transform;"
-      class="absolute top-0 left-0 z-50 w-7 h-7 cursor-grab active:cursor-grabbing select-none pointer-events-auto"
+      class="absolute top-0 left-0  w-7 h-7 cursor-grab active:cursor-grabbing select-none pointer-events-auto"
+      :class="isTapGameOpen?'z-15':'z-25'"
   >
     <img
         :src="`/balls/tennis_ball.webp?v=${APP_VERSION}`"
