@@ -7,7 +7,7 @@ import {
     otherFeedPet,
     updateEyeLook,
     resetEyeLook,
-    isCombo5Over
+    isCombo5Over, setCombo5Over
 } from "@/scripts/actions.js"
 import {
     colorFoam,
@@ -256,7 +256,7 @@ export function handleMove(event, itemType, Item) {
 
                                 statusShower.value = false
                                 statusFoam.value = false
-                                isCombo5Over.value = false
+                                setCombo5Over(false)
                                 foamOffset.value = 0
                                 resetLatherState()
 

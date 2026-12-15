@@ -81,7 +81,7 @@ function handleCharacterClick() {
   spawnHeart()
   if(!isCombo5Over.value)isComboAnimating.value = true;
 
-  if (gameData.level > 1 && isTutorialCompleted) {
+  if (gameData.level > 1 && isTutorialCompleted.value) {
     comboClicks.value++;
   }
 

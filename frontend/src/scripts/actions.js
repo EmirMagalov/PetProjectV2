@@ -26,7 +26,6 @@ export const isCoinAnimating = ref(false)
 export const sunAnimating = ref(false)
 export const pupilOffset = ref({x: 0, y: 0})
 export const isEditing = ref(false);
-export const isCombo5Over = ref(false);
 
 let lastFatTime = 0
 const FAT_COOLDOWN = 10000 // 10 секунд // Таймер сброса комбо
@@ -39,7 +38,49 @@ let lastTouchTime = 0;
 const TOUCH_COOLDOWN = 50; // Минимальный интервал 50 мс (не более 20 кликов в секунду)
 const MAX_TOUCH_FINGERS = 3; // Не более 3 пальцев за один раз
 const recentFedItems = ref([])
+const COMBO5_OVER_STORAGE_KEY = "is_combo_5_over";
+const COMBO5_EXPIRES_AT_KEY = "combo5_expires_at";
+const COMBO5_DURATION_MS = 20000;
 
+function loadCombo5Over() {
+    try {
+        return localStorage.getItem(COMBO5_OVER_STORAGE_KEY) === "true";
+    } catch (e) {
+        return false;
+    }
+}
+
+function saveCombo5Over(value) {
+    try {
+        localStorage.setItem(COMBO5_OVER_STORAGE_KEY, String(Boolean(value)));
+    } catch (e) {}
+}
+
+function loadExpiresAt() {
+    try {
+        const val = Number(localStorage.getItem(COMBO5_EXPIRES_AT_KEY));
+        return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch (e) {
+        return 0;
+    }
+}
+
+function saveExpiresAt(timestamp) {
+    try {
+        if (timestamp > 0) {
+            localStorage.setItem(COMBO5_EXPIRES_AT_KEY, String(timestamp));
+        } else {
+            localStorage.removeItem(COMBO5_EXPIRES_AT_KEY);
+        }
+    } catch (e) {}
+}
+
+export const isCombo5Over = ref(loadCombo5Over());
+
+export function setCombo5Over(value) {
+    isCombo5Over.value = Boolean(value);
+    saveCombo5Over(isCombo5Over.value);
+}
 
 let combo5ActivateTimer = null;
 let combo5ExpireTimer = null;
@@ -55,21 +96,49 @@ function clearCombo5Timers() {
     }
 }
 
+function startExpireTimer(durationMs = COMBO5_DURATION_MS) {
+    if (combo5ExpireTimer) {
+        clearTimeout(combo5ExpireTimer);
+        combo5ExpireTimer = null;
+    }
+    const delay = Math.max(0, durationMs);
+    saveExpiresAt(Date.now() + delay);
+
+    combo5ExpireTimer = setTimeout(() => {
+        setCombo5Over(false);
+        saveExpiresAt(0);
+        combo5ExpireTimer = null;
+    }, delay);
+}
+
+// При перезагрузке дотикиваем остаток, если флаг был активен
+const savedExpiresAt = loadExpiresAt();
+if (isCombo5Over.value && savedExpiresAt > 0) {
+    const left = savedExpiresAt - Date.now();
+    if (left > 0) {
+        startExpireTimer(left);
+    } else {
+        setCombo5Over(false);
+        saveExpiresAt(0);
+    }
+}
+
 watch(
     () => comboMultiplier.value,
     (mult) => {
         clearCombo5Timers();
-        combo5ExpireTimer = setTimeout(() => {
-            isCombo5Over.value = false;
-        }, 20000);
+
+        if (!isCombo5Over.value) {
+            saveExpiresAt(0);
+        }
+
         if (mult === 5) {
             combo5ActivateTimer = setTimeout(() => {
                 if (comboMultiplier.value === 5) {
-                    isCombo5Over.value = true;
+                    setCombo5Over(true);
+                    startExpireTimer(COMBO5_DURATION_MS);
                 }
-            }, 20000);
-        } else {
-            // isCombo5Over.value = false;
+            }, COMBO5_DURATION_MS);
         }
     }
 );
@@ -469,9 +538,9 @@ export function spawnHeart() {
 
     // if (!isBothStatsZero.value) addExp(expAmount, x, y)
 
-    const cost = isBadMood.value ? 0.02 : 0.01
-    gameData.energy = Math.max(0, gameData.energy - cost)
-    gameData.foodLevel = Math.max(0, gameData.foodLevel - cost)
+    // const cost = isBadMood.value ? 0.02 : 0.01
+    // gameData.energy = Math.max(0, gameData.energy - cost)
+    // gameData.foodLevel = Math.max(0, gameData.foodLevel - cost)
 
 
 }
