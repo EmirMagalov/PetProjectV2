@@ -1,6 +1,14 @@
 import interact from 'interactjs'
-import { computed, ref } from "vue"
-import { addCoin, feedPet, isLosingLife, otherFeedPet, updateEyeLook, resetEyeLook } from "@/scripts/actions.js"
+import {computed, ref} from "vue"
+import {
+    addCoin,
+    feedPet,
+    isLosingLife,
+    otherFeedPet,
+    updateEyeLook,
+    resetEyeLook,
+    isCombo5Over
+} from "@/scripts/actions.js"
 import {
     colorFoam,
     currentDraggedItem,
@@ -15,9 +23,9 @@ import {
     statusShower
 } from "@/scripts/useGameStore.js"
 
-import { currentBathItem, currentFoodItem, removeFromCart } from "@/scripts/basket.js"
-import { addExp } from "@/scripts/level.js"
-import { incrementTaskProgress } from "@/scripts/dealyTasks.js"
+import {currentBathItem, currentFoodItem, removeFromCart} from "@/scripts/basket.js"
+import {addExp} from "@/scripts/level.js"
+import {incrementTaskProgress} from "@/scripts/dealyTasks.js"
 
 const FOAM_BUBBLES_KEY = 'pet_foamBubbles'
 const BUBBLE_STEP_PX = 24
@@ -138,7 +146,7 @@ function setupInteract(el, itemType, getItemFn) {
                 const fakeEvent = {
                     clientX: event.clientX,
                     clientY: event.clientY,
-                    touches: [{ clientX: event.clientX, clientY: event.clientY }]
+                    touches: [{clientX: event.clientX, clientY: event.clientY}]
                 }
                 updateEyeLook(fakeEvent)
                 handleMove(fakeEvent, itemType, getItemFn())
@@ -248,6 +256,7 @@ export function handleMove(event, itemType, Item) {
 
                                 statusShower.value = false
                                 statusFoam.value = false
+                                isCombo5Over.value = false
                                 foamOffset.value = 0
                                 resetLatherState()
 
@@ -272,7 +281,7 @@ export function handleMove(event, itemType, Item) {
 
             if (Item?.subcategory === 'shampoo') {
                 pendingShampooItem = Item
-                lastFoamPos = { x: clientX, y: clientY }
+                lastFoamPos = {x: clientX, y: clientY}
                 return
             }
 
@@ -335,7 +344,7 @@ export function handleMove(event, itemType, Item) {
                         )
                     }
                 }
-                lastFoamPos = { x: clientX, y: clientY }
+                lastFoamPos = {x: clientX, y: clientY}
 
                 if (foamBubbles.value.length >= maxBubbles) {
                     statusFoam.value = true
@@ -380,7 +389,7 @@ export function handleEnd(itemType, Item) {
 
     lastFoamPos = null
     distanceSinceLastBubble = 0
-    if(latherProgress.value>=80){
+    if (latherProgress.value >= 80) {
         statusFoam.value = true
         latherProgress.value = 100
         saveBubbles()

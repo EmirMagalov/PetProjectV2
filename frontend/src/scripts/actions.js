@@ -26,6 +26,7 @@ export const isCoinAnimating = ref(false)
 export const sunAnimating = ref(false)
 export const pupilOffset = ref({x: 0, y: 0})
 export const isEditing = ref(false);
+export const isCombo5Over = ref(false);
 
 let lastFatTime = 0
 const FAT_COOLDOWN = 10000 // 10 секунд // Таймер сброса комбо
@@ -38,7 +39,7 @@ let lastTouchTime = 0;
 const TOUCH_COOLDOWN = 50; // Минимальный интервал 50 мс (не более 20 кликов в секунду)
 const MAX_TOUCH_FINGERS = 3; // Не более 3 пальцев за один раз
 const recentFedItems = ref([])
-export const isCombo5Over = ref(false);
+
 
 let combo5ActivateTimer = null;
 let combo5ExpireTimer = null;

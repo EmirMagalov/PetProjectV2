@@ -5,8 +5,8 @@ import { addToCart } from "@/scripts/basket.js";
 import { addExp } from "@/scripts/level.js";
 import { APP_VERSION } from "@/scripts/imageVersion.js";
 
-const HEALTH_SERUM_CHANCE = 0.02; // 5%
-const BURGER_CHANCE = 0.09;       // 12%
+const HEALTH_SERUM_CHANCE = 0.005; // 0.5%
+const BURGER_CHANCE = 0.02;       // 2%
 const BEST_SCORE_STORAGE_KEY = "tap_game_best_score";
 
 const props = defineProps({
