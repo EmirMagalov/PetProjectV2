@@ -101,7 +101,7 @@ import {isTapGameOpen} from "@/scripts/useGameStore.js";
 <style scoped>
 @keyframes coinFly {
   0% {
-    transform: translate(0, 0) scale(0.9);
+    transform: translate(0, 0) scale(1);
 
   }
   20% {
@@ -120,14 +120,14 @@ import {isTapGameOpen} from "@/scripts/useGameStore.js";
 }
 
 .animate-coinFly {
-  animation: coinFly 1.3s cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation: coinFly 0.8s cubic-bezier(0.25, 1, 0.5, 1) both;
   will-change: transform, opacity;
   pointer-events: none;
 }
 
 @keyframes expExp {
   0% {
-    transform: translate(0, 0) scale(0.9);
+    transform: translate(0, 0) scale(1);
   }
   20% {
     transform: translate(0, -30px) scale(1.2);
@@ -142,7 +142,7 @@ import {isTapGameOpen} from "@/scripts/useGameStore.js";
 }
 
 .animate-expFly {
-  animation: expExp 1.2s cubic-bezier(0.25, 1, 0.5, 1) both;
+  animation: expExp 0.8s cubic-bezier(0.25, 1, 0.5, 1) both;
   will-change: transform, opacity;
   pointer-events: none;
 }

@@ -67,7 +67,16 @@ let comboHideTimer = null;
 let comboTimer = null;
 let vibrateTimer = null;
 
-function handleCharacterClick() {
+let activePointerId = null;
+
+function handleCharacterClick(event) {
+  if (event && event.pointerId !== undefined) {
+    if (activePointerId !== null && activePointerId !== event.pointerId) {
+      return; // Второй палец игнорируем полностью
+    }
+    activePointerId = event.pointerId;
+  }
+
   isVibrating.value = true;
   if (comboHideTimer) clearTimeout(comboHideTimer);
   if (vibrateTimer) clearTimeout(vibrateTimer);
@@ -78,12 +87,8 @@ function handleCharacterClick() {
   }, 400);
 
   triggerPop();
-  spawnHeart()
-  if(!isCombo5Over.value)isComboAnimating.value = true;
-
-  if (gameData.level > 1 && isTutorialCompleted.value) {
-    comboClicks.value++;
-  }
+  spawnHeart();
+  if (!isCombo5Over.value) isComboAnimating.value = true;
 
   comboHideTimer = setTimeout(() => {
     isComboAnimating.value = false;
@@ -107,6 +112,12 @@ function handleCharacterClick() {
   }
 }
 
+function releasePointer(event) {
+  if (!event || event.pointerId === undefined || event.pointerId === activePointerId) {
+    activePointerId = null;
+  }
+}
+
 function getEggsAsset() {
   if (gameData.exp >= 80) return `/character/egg_pahse_five.webp?v=${APP_VERSION}`;
   if (gameData.exp >= 60) return `/character/egg_pahse_four.webp?v=${APP_VERSION}`;
@@ -119,15 +130,19 @@ function getEggsAsset() {
 <template>
   <!-- Персонаж (исходный контейнер w-45 h-45, ничего не сжимается) -->
   <div
+      @pointerdown="handleCharacterClick($event)"
+      @pointerup="releasePointer($event)"
+      @pointercancel="releasePointer($event)"
+      @pointerleave="releasePointer($event)"
       v-if="gameData.level > 1 && !gameData.isGameOver"
-      class="absolute flex  justify-center items-center w-45 h-45 pointer-events-none"
+      class="absolute flex  justify-center items-center w-45 h-45 "
       :class="[isPopping ? 'animate-pop' : '']"
   >
     <!-- Точечная кликабельная зона поверх персонажа -->
-    <div
-        @pointerdown="handleCharacterClick"
-        class="absolute z-30 w-20 h-20 top-25 cursor-pointer pointer-events-auto"
-    ></div>
+<!--    <div-->
+<!--       -->
+<!--        class="absolute bg-red-100 z-30 w-20 h-20 top-25 cursor-pointer pointer-events-auto"-->
+<!--    ></div>-->
 
     <Tails class="z-0 pointer-events-none" />
     <PetHeadwear />

@@ -2,7 +2,7 @@ export default {
     loading: "Loading",
     connection_error: "Connection error",
     note_text:"You forgot about me, so I'm leaving. Still, I really enjoyed spending time with you.",
-
+    many_clicks: "Too many clicks per second! Tap a little slower.",
     geo: {
         geo_loading: "Loading geodata...",
         geo_modal_title: "Live weather in game",
@@ -188,7 +188,7 @@ export default {
         shampoo_violet: 'Shampoo (Violet)',
     },
     store: {
-        pet_name_placeholder: 'Name:',
+        pet_name_placeholder: 'Name',
         pet_died: 'Your pet has left!',
         start_again: "Start Again",
         level_up: 'Level Up',

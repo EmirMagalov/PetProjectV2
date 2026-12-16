@@ -34,111 +34,158 @@ let sunHideTimer = null
 
 let coinHideTimer = null
 let lookResetTimer = null;
-let lastTouchTime = 0;
-const TOUCH_COOLDOWN = 50; // Минимальный интервал 50 мс (не более 20 кликов в секунду)
+
+let lastClickTime = 0;
+let fastClickStreak = 0;
+let lastAutoclickAlertTime = 0;
+const CLICK_COOLDOWN = 45; // ~22 клика/сек
+const FAST_STREAK_LIMIT = 4; // срабатывает только при серии быстрых кликов подряд
+const AUTOCLICK_ALERT_COOLDOWN = 2000;
+
 const MAX_TOUCH_FINGERS = 3; // Не более 3 пальцев за один раз
 const recentFedItems = ref([])
 const COMBO5_OVER_STORAGE_KEY = "is_combo_5_over";
-const COMBO5_EXPIRES_AT_KEY = "combo5_expires_at";
+const COMBO5_ACTIVE_UNTIL_KEY = "combo5_active_until"; // когда isCombo5Over станет true (если ждём на 5x)
+const COMBO5_EXPIRE_AT_KEY = "combo5_expire_at";       // когда isCombo5Over станет false (после активации)
 const COMBO5_DURATION_MS = 20000;
 
-function loadCombo5Over() {
+function readBoolStorage(key) {
     try {
-        return localStorage.getItem(COMBO5_OVER_STORAGE_KEY) === "true";
+        return localStorage.getItem(key) === "true";
     } catch (e) {
         return false;
     }
 }
 
-function saveCombo5Over(value) {
+function writeBoolStorage(key, val) {
     try {
-        localStorage.setItem(COMBO5_OVER_STORAGE_KEY, String(Boolean(value)));
+        localStorage.setItem(key, String(Boolean(val)));
     } catch (e) {}
 }
 
-function loadExpiresAt() {
+function readTimeStorage(key) {
     try {
-        const val = Number(localStorage.getItem(COMBO5_EXPIRES_AT_KEY));
-        return Number.isFinite(val) && val > 0 ? val : 0;
+        const n = Number(localStorage.getItem(key));
+        return Number.isFinite(n) && n > 0 ? n : 0;
     } catch (e) {
         return 0;
     }
 }
 
-function saveExpiresAt(timestamp) {
+function writeTimeStorage(key, ts) {
     try {
-        if (timestamp > 0) {
-            localStorage.setItem(COMBO5_EXPIRES_AT_KEY, String(timestamp));
+        if (ts > 0) {
+            localStorage.setItem(key, String(ts));
         } else {
-            localStorage.removeItem(COMBO5_EXPIRES_AT_KEY);
+            localStorage.removeItem(key);
         }
     } catch (e) {}
 }
 
-export const isCombo5Over = ref(loadCombo5Over());
+export const isCombo5Over = ref(readBoolStorage(COMBO5_OVER_STORAGE_KEY));
+
+let activateTimeout = null;
+let expireTimeout = null;
+
+function clearActivateTimeout() {
+    if (activateTimeout) {
+        clearTimeout(activateTimeout);
+        activateTimeout = null;
+    }
+}
+
+function clearExpireTimeout() {
+    if (expireTimeout) {
+        clearTimeout(expireTimeout);
+        expireTimeout = null;
+    }
+}
 
 export function setCombo5Over(value) {
-    isCombo5Over.value = Boolean(value);
-    saveCombo5Over(isCombo5Over.value);
+    const next = Boolean(value);
+    isCombo5Over.value = next;
+    writeBoolStorage(COMBO5_OVER_STORAGE_KEY, next);
 }
 
-let combo5ActivateTimer = null;
-let combo5ExpireTimer = null;
+// Запускает 20-секундный отсчёт до выключения (isCombo5Over -> false)
+function startExpireCountdown(delayMs = COMBO5_DURATION_MS) {
+    clearExpireTimeout();
+    const delay = Math.max(0, delayMs);
+    const expireAt = Date.now() + delay;
+    writeTimeStorage(COMBO5_EXPIRE_AT_KEY, expireAt);
 
-function clearCombo5Timers() {
-    if (combo5ActivateTimer) {
-        clearTimeout(combo5ActivateTimer);
-        combo5ActivateTimer = null;
-    }
-    if (combo5ExpireTimer) {
-        clearTimeout(combo5ExpireTimer);
-        combo5ExpireTimer = null;
-    }
-}
-
-function startExpireTimer(durationMs = COMBO5_DURATION_MS) {
-    if (combo5ExpireTimer) {
-        clearTimeout(combo5ExpireTimer);
-        combo5ExpireTimer = null;
-    }
-    const delay = Math.max(0, durationMs);
-    saveExpiresAt(Date.now() + delay);
-
-    combo5ExpireTimer = setTimeout(() => {
+    expireTimeout = setTimeout(() => {
+        expireTimeout = null;
         setCombo5Over(false);
-        saveExpiresAt(0);
-        combo5ExpireTimer = null;
+        writeTimeStorage(COMBO5_EXPIRE_AT_KEY, 0);
     }, delay);
 }
 
-// При перезагрузке дотикиваем остаток, если флаг был активен
-const savedExpiresAt = loadExpiresAt();
-if (isCombo5Over.value && savedExpiresAt > 0) {
-    const left = savedExpiresAt - Date.now();
-    if (left > 0) {
-        startExpireTimer(left);
-    } else {
-        setCombo5Over(false);
-        saveExpiresAt(0);
-    }
+// Запускает 20-секундный отсчёт на 5x до включения (isCombo5Over -> true)
+function startActivateCountdown(delayMs = COMBO5_DURATION_MS) {
+    clearActivateTimeout();
+    const delay = Math.max(0, delayMs);
+    const activeUntil = Date.now() + delay;
+    writeTimeStorage(COMBO5_ACTIVE_UNTIL_KEY, activeUntil);
+
+    activateTimeout = setTimeout(() => {
+        activateTimeout = null;
+        writeTimeStorage(COMBO5_ACTIVE_UNTIL_KEY, 0);
+
+        if (comboMultiplier.value === 5 && !isCombo5Over.value) {
+            setCombo5Over(true);
+            startExpireCountdown(COMBO5_DURATION_MS);
+        }
+    }, delay);
 }
 
+// Восстановление после перезагрузки страницы
+(function restoreCombo5State() {
+    const now = Date.now();
+    const expireAt = readTimeStorage(COMBO5_EXPIRE_AT_KEY);
+    const activeUntil = readTimeStorage(COMBO5_ACTIVE_UNTIL_KEY);
+
+    if (isCombo5Over.value) {
+        if (expireAt > 0) {
+            const left = expireAt - now;
+            if (left > 0) {
+                startExpireCountdown(left);
+            } else {
+                setCombo5Over(false);
+                writeTimeStorage(COMBO5_EXPIRE_AT_KEY, 0);
+            }
+        } else {
+            // Если флаг true, но времени сброса нет — запускаем стандартные 20 сек на сброс
+            startExpireCountdown(COMBO5_DURATION_MS);
+        }
+        return;
+    }
+
+    // Если isCombo5Over сейчас false, проверяем, шёл ли отсчёт 20 сек на 5x
+    if (activeUntil > 0) {
+        const left = activeUntil - now;
+        if (left > 0) {
+            startActivateCountdown(left);
+        } else if (comboMultiplier.value === 5) {
+            setCombo5Over(true);
+            startExpireCountdown(COMBO5_DURATION_MS);
+        } else {
+            writeTimeStorage(COMBO5_ACTIVE_UNTIL_KEY, 0);
+        }
+    }
+})();
+
+// Следим за множителем только для старта/отмены таймера активации на 5x
 watch(
     () => comboMultiplier.value,
     (mult) => {
-        clearCombo5Timers();
-
-        if (!isCombo5Over.value) {
-            saveExpiresAt(0);
-        }
-
         if (mult === 5) {
-            combo5ActivateTimer = setTimeout(() => {
-                if (comboMultiplier.value === 5) {
-                    setCombo5Over(true);
-                    startExpireTimer(COMBO5_DURATION_MS);
-                }
-            }, COMBO5_DURATION_MS);
+            if (!isCombo5Over.value && !activateTimeout) {
+                startActivateCountdown(COMBO5_DURATION_MS);
+            }
+        } else {
+            clearActivateTimeout();
+            writeTimeStorage(COMBO5_ACTIVE_UNTIL_KEY, 0);
         }
     }
 );
@@ -401,10 +448,7 @@ export function handleMultiTouch(event) {
     if (event.cancelable) {
         event.preventDefault();
     }
-    const now = Date.now();
-    if (now - lastTouchTime < TOUCH_COOLDOWN) {
-        return;
-    }
+
     lastTouchTime = now;
     let touchCount = 1;
     if (event && event.touches && event.touches.length > 0) {
@@ -438,6 +482,24 @@ export function handleMultiTouch(event) {
 }
 
 export function spawnHeart() {
+    const now = Date.now();
+    const delta = lastClickTime > 0 ? now - lastClickTime : Infinity;
+    lastClickTime = now;
+
+    if (delta < CLICK_COOLDOWN) {
+        fastClickStreak++;
+        if (fastClickStreak >= FAST_STREAK_LIMIT) {
+            if (now - lastAutoclickAlertTime >= AUTOCLICK_ALERT_COOLDOWN) {
+                lastAutoclickAlertTime = now;
+                alert(i18n.global.t('many_clicks'));
+            }
+            return;
+        }
+    } else {
+        fastClickStreak = 0;
+    }
+    lastClickTime = now;
+
     let x = 160, y =  lifeStage.value === 'adult'? 110:135
 
     if (!isTutorialCompleted.value && tutorialStep.value !== 4){
@@ -455,6 +517,9 @@ export function spawnHeart() {
 
     if (tutorialStep.value === 6 || tutorialStep.value === 7) {
         return
+    }
+    if (gameData.level > 1 && isTutorialCompleted.value) {
+        comboClicks.value++;
     }
     if (isCombo5Over.value){
         if(gameData.energy>0){
@@ -618,7 +683,7 @@ export const activeFood = ref([])
 
 export function triggerCoinAnimation(count = 5, startX = 160, startY = 135) {
     // 🛡️ Ограничиваем визуальное количество монеток до 10 штук за раз
-    const visualCount = Math.min(count, 10)
+    const visualCount = Math.min(count, 5)
     const id = Date.now() + Math.random()
 
     const coins = Array.from({length: visualCount}, (_, i) => ({
@@ -640,7 +705,7 @@ export function triggerCoinAnimation(count = 5, startX = 160, startY = 135) {
 
 export function triggerExpAnimation(count = 5, startX = 160, startY = 135) {
     // 🛡️ Ограничиваем визуальное количество опыта до 8 штук за раз
-    const visualCount = Math.min(count, 10)
+    const visualCount = Math.min(count, 5)
     const id = Date.now() + Math.random()
 
     // const offsetY = 0
@@ -664,7 +729,7 @@ export function triggerExpAnimation(count = 5, startX = 160, startY = 135) {
 
 export function triggerEnergyAnimation(count = 1, startX = 160, startY = 135) {
     // 🛡️ Ограничиваем визуальное количество опыта до 8 штук за раз
-    const visualCount = Math.min(count, 10)
+    const visualCount = Math.min(count, 5)
     const id = Date.now() + Math.random()
 
     // const offsetY = 0
@@ -688,7 +753,7 @@ export function triggerEnergyAnimation(count = 1, startX = 160, startY = 135) {
 
 export function triggerFoodAnimation(count = 1, startX = 160, startY = 135) {
     // 🛡️ Ограничиваем визуальное количество опыта до 8 штук за раз
-    const visualCount = Math.min(count, 10)
+    const visualCount = Math.min(count, 5)
     const id = Date.now() + Math.random()
 
     // const offsetY = 0

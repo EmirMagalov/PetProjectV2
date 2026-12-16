@@ -5,7 +5,7 @@ import TapDropMiniGame from "@/components/TapDropMiniGame.vue";
 import {pupilOffset} from "@/scripts/actions.js";
 
 const LEVER_COOLDOWN_STORAGE_KEY = "tap_game_lever_cooldown_end_at";
-const LEVER_COOLDOWN_MS = 20 * 1000;
+const LEVER_COOLDOWN_MS = 30 * 1000;
 
 const pressButtonRef = ref(null);
 const leverCooldownRemainingMs = ref(0);

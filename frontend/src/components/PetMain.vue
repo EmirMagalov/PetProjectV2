@@ -15,11 +15,11 @@ import i18n from "@/scripts/locales/i18n.js";
 import {
   gameData, blink, statusShower, statusFoam,
   location, tutorialStep, activeStatus, colorFoam, isTutorialCompleted,
-  showStatus, scale, isShopOpen, isForecastOpen, isTapGameOpen
+  showStatus, scale, isShopOpen, isForecastOpen
 } from "@/scripts/useGameStore.js";
 import {
   addCoin, comboClicks,
-  comboMultiplier, handleMultiTouch,
+  comboMultiplier,
   isComboAnimating, isUserLooking, pupilOffset, resetEyeLook,
   updateEyeLook
 } from "@/scripts/actions.js";
@@ -210,7 +210,7 @@ function handlePointerDown(event) {
   }
 
   isDragging = true
-  handleMultiTouch(event)
+  // handleMultiTouch(event)
   updateEyeLook(event)
 }
 

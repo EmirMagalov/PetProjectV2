@@ -2,6 +2,7 @@ export default {
     loading: "Загрузка",
     home_loading:"Дом, милый дом",
     note_text:"Ты совсем забыл про меня, поэтому я ухожу. Но мне было приятно проводить с тобой время.",
+    many_clicks:"Слишком много кликов в секунду! Нажимай чуть медленнее.",
     geo:{
         geo_loading:"Загрузка геоданных...",
         geo_modal_title: "Живая погода в игре",
@@ -180,7 +181,7 @@ export default {
         shampoo_violet: 'Шампунь (Фиолетовый)',
     },
     store: {
-        pet_name_placeholder: 'Имя:',
+        pet_name_placeholder: 'Имя',
         pet_died: 'Питомец ушел!',
         start_again: "Начать заново",
         level_up: 'Уровень повышен',
