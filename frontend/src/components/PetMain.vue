@@ -832,7 +832,7 @@ const seasonBgSrc = computed(() => {
   <FortuneWheel v-if="!showGeoPromptModal && !showGeoOverlay"/>
   <PetSideMenu/>
   <PetActivity/>
-  <moodModal v-if="!showGeoPromptModal && !showGeoOverlay"/>
+<!--  <moodModal v-if="!showGeoPromptModal && !showGeoOverlay"/>-->
   <ShopModal :is-open="isShopOpen" @close="isShopOpen = false"/>
   <WeatherForecastModal v-model="isForecastOpen" @close="isForecastOpen = false"/>
 </template>

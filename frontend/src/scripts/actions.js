@@ -441,45 +441,45 @@ export function resetEyeLook(delay = 1000) {
     }, delay);
 }
 
-export function handleMultiTouch(event) {
-    if (isEditing.value) {
-        finishEditing();
-    }
-    if (event.cancelable) {
-        event.preventDefault();
-    }
-
-    lastTouchTime = now;
-    let touchCount = 1;
-    if (event && event.touches && event.touches.length > 0) {
-        touchCount = Math.min(event.touches.length, MAX_TOUCH_FINGERS);
-    }
-
-
-    let x = 160;
-    let y = 135;
-
-    if (event) {
-        const rect = event.currentTarget?.getBoundingClientRect();
-        const touch = event.touches && event.touches.length > 0 ? event.touches[0] : event;
-        if (rect && touch) {
-            x = (touch.clientX - rect.left) / scale.value;
-            y = (touch.clientY - rect.top) / scale.value;
-        }
-    }
-
-    // Обновляем позицию зрачков при нажатии
-    updateEyeLook(event);
-    resetEyeLook(1200);
-
-    // 💥 3. Вызываем spawnHeart С УЧЕТОМ количества разрешенных пальцев
-    // for (let i = 0; i < touchCount; i++) {
-    //     // Добавляем небольшое случайное смещение для каждого пальца, чтобы спавн сердечек выглядел естественно
-    //     const offsetX = x + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
-    //     const offsetY = y + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
-    //     spawnHeart(offsetX, offsetY);
-    // }
-}
+// export function handleMultiTouch(event) {
+//     if (isEditing.value) {
+//         finishEditing();
+//     }
+//     if (event.cancelable) {
+//         event.preventDefault();
+//     }
+//
+//     lastTouchTime = now;
+//     let touchCount = 1;
+//     if (event && event.touches && event.touches.length > 0) {
+//         touchCount = Math.min(event.touches.length, MAX_TOUCH_FINGERS);
+//     }
+//
+//
+//     let x = 160;
+//     let y = 135;
+//
+//     if (event) {
+//         const rect = event.currentTarget?.getBoundingClientRect();
+//         const touch = event.touches && event.touches.length > 0 ? event.touches[0] : event;
+//         if (rect && touch) {
+//             x = (touch.clientX - rect.left) / scale.value;
+//             y = (touch.clientY - rect.top) / scale.value;
+//         }
+//     }
+//
+//     // Обновляем позицию зрачков при нажатии
+//     updateEyeLook(event);
+//     resetEyeLook(1200);
+//
+//     // 💥 3. Вызываем spawnHeart С УЧЕТОМ количества разрешенных пальцев
+//     // for (let i = 0; i < touchCount; i++) {
+//     //     // Добавляем небольшое случайное смещение для каждого пальца, чтобы спавн сердечек выглядел естественно
+//     //     const offsetX = x + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
+//     //     const offsetY = y + (i > 0 ? (Math.random() - 0.5) * 30 : 0);
+//     //     spawnHeart(offsetX, offsetY);
+//     // }
+// }
 
 export function spawnHeart() {
     const now = Date.now();
@@ -522,6 +522,7 @@ export function spawnHeart() {
         comboClicks.value++;
     }
     if (isCombo5Over.value){
+        startExpireCountdown(COMBO5_DURATION_MS)
         if(gameData.energy>0){
             gameData.energy -= 1
             triggerEnergyAnimation()
@@ -563,6 +564,8 @@ export function spawnHeart() {
     }
 
     if (isBothStatsZero.value) {
+        console.log(ZeroPlayCount.value)
+        console.log(clickLimit)
         ZeroPlayCount.value++
         if((clickLimit - ZeroPlayCount.value) === 10){
             alert(i18n.global.t('pet_in_danger'))
@@ -581,7 +584,7 @@ export function spawnHeart() {
 
 
 
-    if (comboClicks.value >= 150 && !isBothStatsZero.value) {
+    if (comboClicks.value >= 150) {
         comboMultiplier.value = 5
     } else if (comboClicks.value >= 100) {
         comboMultiplier.value = 3

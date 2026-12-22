@@ -92,9 +92,9 @@ function Match3Game() {
     </div>
 
     <!-- Mood-->
-    <div @click="openMoodFromButton()" class="bg-blue-300/50 relative overflow-hidden rounded-full border-2 border-green-400 cursor-pointer shadow-md active:scale-95 transition-transform" style="box-shadow: inset 0 -3px 1px -1px rgba(0, 0, 0, 0.2);">
-      <div class="w-10 h-10 sm:w-11 sm:h-11 bg-contain bg-no-repeat bg-center" :style="{ backgroundImage: `url('/mood/emoji/${gameData.user_mood?gameData.user_mood.trim().replace(/\s+/g, '_'):'good'}_mood.webp?v=${APP_VERSION}')` }"></div>
-    </div>
+<!--    <div @click="openMoodFromButton()" class="bg-blue-300/50 relative overflow-hidden rounded-full border-2 border-green-400 cursor-pointer shadow-md active:scale-95 transition-transform" style="box-shadow: inset 0 -3px 1px -1px rgba(0, 0, 0, 0.2);">-->
+<!--      <div class="w-10 h-10 sm:w-11 sm:h-11 bg-contain bg-no-repeat bg-center" :style="{ backgroundImage: `url('/mood/emoji/${gameData.user_mood?gameData.user_mood.trim().replace(/\s+/g, '_'):'good'}_mood.webp?v=${APP_VERSION}')` }"></div>-->
+<!--    </div>-->
   </div>
 </template>
 
