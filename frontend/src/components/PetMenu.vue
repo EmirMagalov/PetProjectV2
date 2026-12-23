@@ -33,10 +33,11 @@ const router = useRouter();
 
 function handleGoBedroom() {
 
-  if (!statusFoam.value && foamBubbles.value.length<=0) {
+  if (!statusFoam.value && foamBubbles.value.length <= 0) {
     location.value = 'bedroom';
   }
 }
+
 function resetTutorial() {
 
   localStorage.clear()
@@ -265,28 +266,32 @@ watch(serumEl, (newEl) => {
                  :style="{backgroundImage: `url('/gamePlay/fridge_empty.webp?v=${APP_VERSION}')`}"></div>
           </template>
           <template v-else>
-            <div class="relative w-[80px] h-[80px] " :class="[!isDraggingMain && showHunger ? 'animate-pulse' : '']">
-              <!-- 1. Призрак (лежит строго в 0,0 этого контейнера) -->
+            <div
+                class="relative flex items-center justify-center w-[80px] h-[80px]"
+                :class="[!isDraggingMain && showHunger ? 'animate-pulse' : '']"
+            >
+              <!-- 1. Призрак -->
               <div
                   v-show="!feedStatus"
-                  :style="{ 'background-image': currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
-                  class="absolute inset-0 w-[80px] h-[80px] bg-contain bg-no-repeat bg-center opacity-30 pointer-events-none"
+                  :style="{ backgroundImage: currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
+                  class="absolute w-[70px] h-[70px] bg-contain bg-no-repeat bg-center opacity-30 pointer-events-none"
               ></div>
 
-              <!-- 2. Перетаскиваемый элемент (лежит ровно поверх призрака, двигается через interact.js) -->
+              <!-- 2. Перетаскиваемый элемент (interact.js двигает его через transform) -->
               <div
                   v-show="!feedStatus"
                   ref="foodEl"
                   style="touch-action: none; will-change: transform;"
-                  :style="{ 'background-image': currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
-                  class="relative  flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  :style="{ backgroundImage: currentFoodImage ? `url('${currentFoodImage}')` : 'none' }"
+                  class="relative flex flex-col items-center cursor-move w-[70px] h-[70px] bg-contain bg-no-repeat bg-center"
                   :class="
-                currentDraggedItem === 'serum'
-                  ? 'z-15 opacity-30 pointer-events-none'
-                  : 'z-25 opacity-100'
-              "
+        currentDraggedItem === 'serum'
+          ? 'z-15 opacity-30 pointer-events-none'
+          : 'z-25 opacity-100'
+      "
               ></div>
             </div>
+
 
             <div v-show="foodWarning" class="absolute w-20 opacity-50 animate-pulse pointer-events-none z-25">
               <img :src="`/gamePlay/warning_icons.webp?v=${APP_VERSION}`" alt="">
@@ -313,37 +318,43 @@ watch(serumEl, (newEl) => {
                  :style="{backgroundImage: `url('/gamePlay/first_aid_empty.webp?v=${APP_VERSION}')`}"></div>
           </template>
           <template v-else>
-            <div class="relative w-[80px] h-[80px]" :class="[
-    !isDraggingLaboratory &&
-    (
-      (gameData.sick && serumCartList[currentSerumIndex]?.id === 'health_serum') ||
-      (gameData.health === 1 && serumCartList[currentSerumIndex]?.id === 'life_serum') ||
-      (lowEnergy && serumCartList[currentSerumIndex]?.id === 'energy_serum')
-    )
-      ? 'animate-pulse'
-      : ''
-  ]">
-              <!-- 1. Призрак сыворотки (лежит строго в 0,0 под основным элементом) -->
+            <div
+                class="relative flex items-center justify-center w-[80px] h-[80px]"
+                :class="[
+      !isDraggingLaboratory &&
+      (
+        (gameData.sick && serumCartList[currentSerumIndex]?.id === 'health_serum') ||
+        (gameData.health === 1 && serumCartList[currentSerumIndex]?.id === 'life_serum') ||
+        (lowEnergy && serumCartList[currentSerumIndex]?.id === 'energy_serum')
+      )
+        ? 'animate-pulse'
+        : ''
+    ]"
+            >
+              <!-- 1. Призрак сыворотки -->
               <div
                   v-show="!feedStatus"
-                  :style="{ 'background-image': currentSerumImage ? `url('${currentSerumImage}')` : 'none' }"
-                  class="absolute inset-0 w-[80px] h-[80px] bg-contain bg-no-repeat bg-center opacity-30 pointer-events-none"
+                  :style="{ backgroundImage: currentSerumImage ? `url('${currentSerumImage}')` : 'none' }"
+                  class="absolute w-[70px] h-[70px] bg-contain bg-no-repeat bg-center opacity-30 pointer-events-none"
               ></div>
 
-              <!-- 2. Перетаскиваемая сыворотка (лежит поверх, двигается через interact.js) -->
+              <!-- 2. Перетаскиваемая сыворотка (двигается через interact.js) -->
               <div
                   v-show="!feedStatus"
                   ref="serumEl"
-                  style="touch-action: none; will-change: transform;"
-                  :style="{ 'background-image': currentSerumImage ? `url('${currentSerumImage}')` : 'none' }"
-                  class="relative  flex flex-col items-center cursor-move w-[80px] h-[80px] bg-contain bg-no-repeat bg-center"
+                  :style="[
+        { backgroundImage: currentSerumImage ? `url('${currentSerumImage}')` : 'none' },
+        { touchAction: 'none', willChange: 'transform' }
+      ]"
+                  class="relative flex flex-col items-center cursor-move w-[70px] h-[70px] bg-contain bg-no-repeat bg-center"
                   :class="
-      currentDraggedItem === 'food'
-        ? 'z-15 opacity-30 pointer-events-none'
-        : 'z-25 opacity-100'
-    "
+        currentDraggedItem === 'food'
+          ? 'z-15 opacity-30 pointer-events-none'
+          : 'z-25 opacity-100'
+      "
               ></div>
             </div>
+
           </template>
           <p v-show="serumCartList.length > 0" class="absolute top-0 left-2 text-amber-500">
             x{{ gameData.cart[serumCartList[currentSerumIndex]?.id] || 0 }}</p>
@@ -375,7 +386,10 @@ watch(serumEl, (newEl) => {
         <div @click="goSleep()"
              :class="[lowEnergy && !showHunger && !gameData.sleep?'animate-pulse':'','bg-[#fff6ef] relative justify-center h-25 flex flex-col items-center p-0.5 rounded-4xl border-2 border-[#f7c9a5] active:scale-95',showHunger || energyFull?'opacity-50':'']"
              style="box-shadow: inset 0 -4px 1px -1px rgba(0, 0, 0, 0.2);">
-          <img v-show="energyFull" class="w-10 absolute top-0 right-0" src="/gamePlay/energy_full.webp" alt="">
+          <img v-show="showHunger" class="w-10 absolute top-0 right-0" src="/gamePlay/hunger.webp" alt="">
+          <img v-show="energyFull && !showHunger" class="w-10 absolute top-0 right-0" src="/gamePlay/energy_full.webp"
+               alt="">
+
           <div class="w-[60px] h-[60px] bg-contain bg-no-repeat bg-center"
                :style="{ 'background-image': `url('/gamePlay/${gameData.sleep ? 'sun_icon.webp' : 'sleep_icon.webp'}?v=${APP_VERSION}')` }"></div>
           <div v-show="gameData.sleep"

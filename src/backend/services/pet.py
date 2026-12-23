@@ -57,7 +57,7 @@ async def pet_tick_job():
         # --- ПРОВЕРКА ГРЯЗИ (STINKY) ---
         if not pet.stinky and pet.is_pooped:
             pet.poop_bad_minutes += 1
-            if pet.poop_bad_minutes >= 240:
+            if pet.poop_bad_minutes >= 360:
                 pet.stinky = True
                 pet.poop_bad_minutes = 0
         else:
@@ -75,7 +75,7 @@ async def pet_tick_job():
         # --- 4. НАКОПЛЕНИЕ ГРЯЗИ И БОЛЕЗНЬ ---
         if pet.stinky and not pet.sick:
             pet.stinky_bad_minutes += 1
-            if pet.stinky_bad_minutes >= 240:
+            if pet.stinky_bad_minutes >= 360:
                 pet.sick = True
                 pet.stinky_bad_minutes = 0
         else:
@@ -85,7 +85,7 @@ async def pet_tick_job():
         if pet.lives > 0:
             if pet.food_level == 0.0 or pet.energy == 0.0:
                 pet.bad_stats_minutes += 1
-                if pet.bad_stats_minutes >= 720:
+                if pet.bad_stats_minutes >= 1440:
                     pet.lives = max(0, pet.lives - 1)
 
                     if pet.lives == 0:

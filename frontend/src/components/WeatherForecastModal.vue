@@ -7,7 +7,7 @@ import {
   formatTemp,
   currentTemp,
   fetchWeather,
-  setWindUnit, windUnit, setTempUnit, tempUnit, formatWindSpeed, weatherDescription
+  setWindUnit, windUnit, setTempUnit, tempUnit, formatWindSpeed, weatherDescription, formatWindWithDirection
 } from "@/scripts/weather.js";
 import i18n from "@/scripts/locales/i18n.js";
 
@@ -54,11 +54,13 @@ const forecastDays = computed(() => {
   const list = weatherData.value?.forecast;
   return Array.isArray(list) ? list.slice(0, 10) : [];
 });
+
 function resetFlippedDays() {
   if (flippedDays.value.size > 0) {
     flippedDays.value = new Set();
   }
 }
+
 function closeModal() {
   resetFlippedDays();
   emit("update:modelValue", false);
@@ -117,6 +119,23 @@ function onKeyDown(e) {
   if (e.key === "Escape" && props.modelValue) {
     closeModal();
   }
+}
+
+function getMaxWindWithDir(day) {
+  let maxVal = Number(day?.wind_speed_max);
+  let dir = day?.wind_direction;
+
+  if (!Number.isFinite(maxVal)) {
+    const hours = getHours24h(day);
+    const valid = hours.filter((h) => Number.isFinite(Number(h?.wind)));
+    if (valid.length > 0) {
+      const peak = valid.reduce((best, cur) => (Number(cur.wind) > Number(best.wind) ? cur : best));
+      maxVal = Number(peak.wind);
+      dir = peak.wind_direction ?? dir;
+    }
+  }
+
+  return formatWindWithDirection(maxVal, dir, isRu.value);
 }
 
 watch(
@@ -494,13 +513,14 @@ function getSlotHumidity(item, dayIndex, hourIndex) {
                     :class="isNight ? 'border-white/10' : 'border-sky-900/10'"
                 >
                   <div class="flex items-center justify-between text-[10px] leading-none">
-                    <span v-if="getMaxWind(day)" class="font-bold flex items-center gap-1">
-                      <img class="w-3 h-3" src="/weather/wind_icon.webp" alt="">
-                      <span>
-                        {{ isRu ? `Макс. ветер: ${getMaxWind(day)}` : `Max wind: ${getMaxWind(day)}` }}
-                      </span>
-                    </span>
+                <span v-if="getMaxWindWithDir(day)" class="font-bold flex items-center gap-1">
+                  <img class="w-3 h-3" src="/weather/wind_icon.webp" alt="">
+                  <span>
+                    {{ isRu ? `Макс. ветер: ${getMaxWindWithDir(day)}` : `Max wind: ${getMaxWindWithDir(day)}` }}
+                  </span>
+                </span>
                   </div>
+
 
                   <div
                       v-if="getHours24h(day).length > 0"

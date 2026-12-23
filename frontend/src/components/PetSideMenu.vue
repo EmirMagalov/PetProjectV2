@@ -86,7 +86,7 @@ onUnmounted(() => {
       <div
           class="absolute inset-0 rounded-full pointer-events-none"
           :style="{
-      background: `conic-gradient(from 0deg, rgba(51, 255, 51,0.85) ${combo5Deg}deg, rgba(239, 68, 68,0.85) ${combo5Deg}deg 360deg)`
+      background: `conic-gradient(from 0deg, rgba(51, 255, 51,0.4) ${combo5Deg}deg, rgba(239, 68, 68,0.4) ${combo5Deg}deg 360deg)`
     }"
       />
 

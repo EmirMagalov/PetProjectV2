@@ -1,7 +1,7 @@
-import { ref, computed } from "vue";
+import {ref, computed} from "vue";
 import axios from "axios";
-import { API_URL, tgId } from "@/scripts/api.js";
-import { gameData } from "@/scripts/useGameStore.js";
+import {API_URL, tgId} from "@/scripts/api.js";
+import {gameData} from "@/scripts/useGameStore.js";
 import i18n from "@/scripts/locales/i18n.js";
 
 const WEATHER_TTL_MS = 10 * 60 * 1000; // 10 минут для погоды
@@ -22,6 +22,26 @@ let memoryWeatherCache = null;
 let memoryCoordsCache = null;
 let inflightPromise = null;
 let permissionStatusRef = null;
+const WIND_DIRS = {
+    ru: ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"],
+    en: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+};
+
+export function getWindDirectionLabel(degrees, lang = getActiveLang()) {
+    const num = Number(degrees);
+    if (!Number.isFinite(num)) return null;
+    const normalized = ((num % 360) + 360) % 360;
+    const index = Math.round(normalized / 45) % 8;
+    const list = normalizeLangCode(lang) === "ru" ? WIND_DIRS.ru : WIND_DIRS.en;
+    return list[index];
+}
+
+export function formatWindWithDirection(speed, degrees, isRu = true) {
+    const speedStr = formatWindSpeed(speed, isRu);
+    if (!speedStr) return null;
+    const dir = getWindDirectionLabel(degrees, isRu ? "ru" : "en");
+    return dir ? `${speedStr} (${dir})` : speedStr;
+}
 
 function normalizeLangCode(raw) {
     if (!raw || typeof raw !== "string") return null;
@@ -79,7 +99,7 @@ async function syncGeoPermission() {
     }
 
     try {
-        const status = await navigator.permissions.query({ name: "geolocation" });
+        const status = await navigator.permissions.query({name: "geolocation"});
         geoPermissionState.value = status.state;
 
         if (permissionStatusRef !== status) {
@@ -157,7 +177,7 @@ function getPrecipBreakdown(data) {
 export function mapWeatherCode(code, extra = null) {
     const c = Number(code);
     if (extra) {
-        const p = getPrecipBreakdown({ weather_code: c, ...extra });
+        const p = getPrecipBreakdown({weather_code: c, ...extra});
         if (p.isHail) return "hail";
         if (p.isThunder) return "thunder";
         if (p.isSleet) return "sleet";
@@ -186,7 +206,7 @@ export function getSnowLevel(data) {
     const hasDepth = Number.isFinite(depth) && depth > 0;
     const temp = Number(data.temperature);
     const isFreezing = Number.isFinite(temp) && temp <= 0;
-    const { isSnow, isSleet } = getPrecipBreakdown(data);
+    const {isSnow, isSleet} = getPrecipBreakdown(data);
 
     if (hasDepth && depth >= 0.03) {
         return "snow";
@@ -219,7 +239,7 @@ function buildDayConditions({
         (Number.isFinite(temp) && temp <= 0) ||
         (Number.isFinite(tempMin) && tempMin <= 0);
 
-    const { isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder } = getPrecipBreakdown({
+    const {isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder} = getPrecipBreakdown({
         weather_code,
         temperature: temp,
         temperature_min: tempMin,
@@ -248,6 +268,7 @@ function buildDayConditions({
 
     return conditions;
 }
+
 function getRainIntensity(data) {
     const code = Number(data?.weather_code);
     const liquidMm = Math.max(0, Number(data?.rain) || 0) + Math.max(0, Number(data?.showers) || 0);
@@ -269,6 +290,7 @@ function getSnowIntensity(data) {
     }
     return "normal";
 }
+
 export function getWeatherFlags(data) {
     if (!data) {
         return {
@@ -303,7 +325,7 @@ export function getWeatherFlags(data) {
     const windDirection = Number.isFinite(rawWindDir) ? ((rawWindDir % 360) + 360) % 360 : null;
     const windFlowAngle = windDirection !== null ? (windDirection + 180) % 360 : null;
 
-    const { isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder } = getPrecipBreakdown(data);
+    const {isClear, isCloudy, isFog, isHail, isSleet, isRain, isSnow, isThunder} = getPrecipBreakdown(data);
 
     const snowLevel = getSnowLevel(data);
     const isNoSnow = snowLevel === "none";
@@ -513,7 +535,7 @@ function readCachedWeather() {
 }
 
 function writeCachedWeather(payload) {
-    const entry = { savedAt: Date.now(), payload };
+    const entry = {savedAt: Date.now(), payload};
     memoryWeatherCache = entry;
     try {
         localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(entry));
@@ -536,7 +558,7 @@ function isSameCoords(a, b) {
     return Math.abs(a.lat - b.lat) < 0.0001 && Math.abs(a.lon - b.lon) < 0.0001;
 }
 
-function readCachedCoords({ allowExpired = false } = {}) {
+function readCachedCoords({allowExpired = false} = {}) {
     let entry = memoryCoordsCache;
 
     if (!entry?.coords) {
@@ -570,12 +592,12 @@ function readCachedCoords({ allowExpired = false } = {}) {
 }
 
 function writeCachedCoords(coords) {
-    const prev = readCachedCoords({ allowExpired: true });
+    const prev = readCachedCoords({allowExpired: true});
     const changed = !isSameCoords(prev, coords);
 
     const entry = {
         savedAt: Date.now(),
-        coords: { lat: coords.lat, lon: coords.lon },
+        coords: {lat: coords.lat, lon: coords.lon},
     };
     memoryCoordsCache = entry;
     try {
@@ -592,7 +614,7 @@ function writeCachedCoords(coords) {
 export function applyCoordsFromServer(lat, lon) {
     if (typeof lat !== "number" || typeof lon !== "number") return false;
     if (Number.isNaN(lat) || Number.isNaN(lon)) return false;
-    writeCachedCoords({ lat, lon });
+    writeCachedCoords({lat, lon});
     return true;
 }
 
@@ -616,8 +638,8 @@ export async function syncCoordsFromBackend() {
     if (!tgId) return false;
 
     try {
-        const { data } = await axios.get(`${API_URL}/user/location`, {
-            params: { tg_id: tgId },
+        const {data} = await axios.get(`${API_URL}/user/location`, {
+            params: {tg_id: tgId},
             timeout: 5000,
         });
         if (typeof data?.lat === "number" && typeof data?.lon === "number") {
@@ -654,7 +676,7 @@ async function resolvePlaceName(lat, lon, lang = getActiveLang()) {
     }
 
     try {
-        const { data } = await axios.get(
+        const {data} = await axios.get(
             "https://api.bigdatacloud.net/data/reverse-geocode-client",
             {
                 params: {
@@ -669,10 +691,11 @@ async function resolvePlaceName(lat, lon, lang = getActiveLang()) {
         const city = data?.city || data?.locality || data?.principalSubdivision || "";
         const name = [city].filter(Boolean).join(", ") || fallback;
 
-        const nextPlaceMap = { [key]: name };
+        const nextPlaceMap = {[key]: name};
         try {
             localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(nextPlaceMap));
-        } catch {}
+        } catch {
+        }
 
         return name;
     } catch {
@@ -717,9 +740,9 @@ function normalizeWeather(data, lang = getActiveLang()) {
         ...dateInfo,
         placesByLang: {
             ...(data?.placesByLang || {}),
-            ...(locationLabel ? { [activeLang]: locationLabel } : {}),
+            ...(locationLabel ? {[activeLang]: locationLabel} : {}),
         },
-        region: data?.region ? { ...data.region, name: locationLabel } : null,
+        region: data?.region ? {...data.region, name: locationLabel} : null,
         placeName: locationLabel,
         locationLabel,
         snow_depth: Number(data?.snow_depth) || 0,
@@ -742,7 +765,7 @@ export async function refreshWeatherLang(rawLang) {
     weatherData.value = instant;
     writeCachedWeather(instant);
 
-    const { lat, lon } = weatherData.value.region;
+    const {lat, lon} = weatherData.value.region;
     const key = `${lat},${lon}:${lang}`;
     if (!readPlaceMap()[key]) {
         const resolved = await resolvePlaceName(lat, lon, lang);
@@ -803,7 +826,7 @@ async function fetchOpenMeteoRaw(gridLat, gridLon, includeHail = true) {
         "snowfall_sum",
     ].join(",");
 
-    const { data } = await axios.get(OPEN_METEO_URL, {
+    const {data} = await axios.get(OPEN_METEO_URL, {
         params: {
             latitude: gridLat,
             longitude: gridLon,
@@ -982,7 +1005,7 @@ async function requestOpenMeteo(lat, lon) {
     });
 
     return {
-        region: { lat: gridLat, lon: gridLon },
+        region: {lat: gridLat, lon: gridLon},
         temperature: current.temperature_2m ?? null,
         humidity: current.relative_humidity_2m ?? null,
         precipitation_probability: precipProb,
@@ -1005,12 +1028,12 @@ async function requestOpenMeteo(lat, lon) {
 function requestPositionOnce() {
     return new Promise((resolve) => {
         if (geoSkipped.value) {
-            resolve({ coords: null, denied: false });
+            resolve({coords: null, denied: false});
             return;
         }
 
         if (!navigator?.geolocation) {
-            resolve({ coords: null, denied: false });
+            resolve({coords: null, denied: false});
             return;
         }
 
@@ -1030,7 +1053,7 @@ function requestPositionOnce() {
                     geoPermissionState.value = "denied";
                 }
                 console.warn("Geolocation error:", err?.code, err?.message);
-                resolve({ coords: null, denied });
+                resolve({coords: null, denied});
             },
             {
                 enableHighAccuracy: false,
@@ -1056,7 +1079,7 @@ async function getBrowserCoords() {
         return null;
     }
 
-    const { coords } = await requestPositionOnce();
+    const {coords} = await requestPositionOnce();
     if (coords) {
         writeCachedCoords(coords);
         await saveCoordsToServer(coords);
@@ -1067,12 +1090,12 @@ async function getBrowserCoords() {
     return null;
 }
 
-async function runWeatherFetch({ forceGeo = false } = {}) {
+async function runWeatherFetch({forceGeo = false} = {}) {
     weatherLoading.value = true;
     weatherError.value = "";
 
     try {
-        let coords = readCachedCoords({ allowExpired: true });
+        let coords = readCachedCoords({allowExpired: true});
 
         if ((!coords || forceGeo) && !geoSkipped.value) {
             const freshCoords = await getBrowserCoords();
@@ -1112,19 +1135,19 @@ async function runWeatherFetch({ forceGeo = false } = {}) {
     }
 }
 
-function startBackgroundRefresh({ forceGeo = false } = {}) {
+function startBackgroundRefresh({forceGeo = false} = {}) {
     if (inflightPromise) {
         return inflightPromise;
     }
 
-    inflightPromise = runWeatherFetch({ forceGeo }).finally(() => {
+    inflightPromise = runWeatherFetch({forceGeo}).finally(() => {
         inflightPromise = null;
     });
 
     return inflightPromise;
 }
 
-export async function fetchWeather({ force = false, forceGeo = false } = {}) {
+export async function fetchWeather({force = false, forceGeo = false} = {}) {
     await syncGeoPermission();
 
     const lang = getActiveLang();
@@ -1132,7 +1155,7 @@ export async function fetchWeather({ force = false, forceGeo = false } = {}) {
     const isFresh = entry ? Date.now() - entry.savedAt < WEATHER_TTL_MS : false;
 
     if (!force && !forceGeo && entry?.payload) {
-        const cachedPayload = { ...entry.payload, cached: true };
+        const cachedPayload = {...entry.payload, cached: true};
         weatherData.value = normalizeWeather(cachedPayload, lang);
         weatherError.value = "";
 
@@ -1144,7 +1167,7 @@ export async function fetchWeather({ force = false, forceGeo = false } = {}) {
                 resolvePlaceName(weatherData.value.region.lat, weatherData.value.region.lon, lang).then((name) => {
                     if (weatherData.value && getActiveLang() === lang) {
                         weatherData.value = normalizeWeather(
-                            { ...weatherData.value, locationLabel: name, placeName: name },
+                            {...weatherData.value, locationLabel: name, placeName: name},
                             lang
                         );
                     }
@@ -1153,15 +1176,15 @@ export async function fetchWeather({ force = false, forceGeo = false } = {}) {
             return weatherData.value;
         }
 
-        startBackgroundRefresh({ forceGeo: false });
+        startBackgroundRefresh({forceGeo: false});
         return weatherData.value;
     }
 
-    return startBackgroundRefresh({ forceGeo });
+    return startBackgroundRefresh({forceGeo});
 }
 
 export function hasSavedCoords() {
-    return Boolean(readCachedCoords({ allowExpired: true }));
+    return Boolean(readCachedCoords({allowExpired: true}));
 }
 
 export function getSeasonByMonth(month) {
@@ -1194,14 +1217,14 @@ export function getDayAndMonth(date = new Date(), locale = null) {
     const monthPadded = String(month).padStart(2, "0");
 
     const weekdayShort = date
-        .toLocaleString(resolvedLocale, { weekday: "short" })
+        .toLocaleString(resolvedLocale, {weekday: "short"})
         .replace(/\.$/, "");
 
     const monthShort = date
-        .toLocaleString(resolvedLocale, { month: "short" })
+        .toLocaleString(resolvedLocale, {month: "short"})
         .replace(/\.$/, "");
 
-    const monthLong = date.toLocaleString(resolvedLocale, { month: "long" });
+    const monthLong = date.toLocaleString(resolvedLocale, {month: "long"});
 
     const weekdayDayMonth = isRu
         ? `${weekdayShort}, ${day} ${monthShort}.`
@@ -1305,7 +1328,7 @@ const FALLBACK_PHOTO = {
 export function getDayPhotos(
     day,
     photoMap = WEATHER_PHOTOS,
-    { deduplicate = true, fallback = FALLBACK_PHOTO } = {}
+    {deduplicate = true, fallback = FALLBACK_PHOTO} = {}
 ) {
     const rawConditions = Array.isArray(day?.conditions) ? day.conditions : [];
     const list = deduplicate ? [...new Set(rawConditions)] : rawConditions;
@@ -1333,14 +1356,16 @@ export function setTempUnit(unit) {
     tempUnit.value = unit === "f" ? "f" : "c";
     try {
         localStorage.setItem("pet_temp_unit", tempUnit.value);
-    } catch {}
+    } catch {
+    }
 }
 
 export function setWindUnit(unit) {
     windUnit.value = unit === "ms" ? "ms" : "kmh";
     try {
         localStorage.setItem("pet_wind_unit", windUnit.value);
-    } catch {}
+    } catch {
+    }
 }
 
 export function convertTempValue(val) {

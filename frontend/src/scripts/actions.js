@@ -1,7 +1,7 @@
 import {
     fruitStreak,
     gameData,
-    isAnimating, isBadMood, isBothStatsZero, isCoinPopping,
+    isAnimating, isBothStatsZero, isCoinPopping,
     lastFedItem, nextTutorialStep, FatPlayCount,
     showHunger, showStatus, showTongue, tutorialStep, clickLimit, ZeroPlayCount, isTutorialCompleted, maxLives,
     lifeStage, scale
@@ -60,7 +60,8 @@ function readBoolStorage(key) {
 function writeBoolStorage(key, val) {
     try {
         localStorage.setItem(key, String(Boolean(val)));
-    } catch (e) {}
+    } catch (e) {
+    }
 }
 
 function readTimeStorage(key) {
@@ -79,7 +80,8 @@ function writeTimeStorage(key, ts) {
         } else {
             localStorage.removeItem(key);
         }
-    } catch (e) {}
+    } catch (e) {
+    }
 }
 
 export const isCombo5Over = ref(readBoolStorage(COMBO5_OVER_STORAGE_KEY));
@@ -189,6 +191,7 @@ watch(
         }
     }
 );
+
 export function otherFeedPet(foodId) {
     const targetId = foodId || cartItemsList.value[currentIndex.value]?.id
     const foodItem = foodList.find(item => item.id === targetId)
@@ -300,7 +303,7 @@ export function feedPet(foodId) {
     incrementTaskProgress('feed', 1)
     const oldFoodLevel = gameData.foodLevel
     const oldEnergy = gameData.energy
-    gameData.foodLevel = Math.min(100, gameData.foodLevel + (lifeStage.value === 'kid'?(foodItem.foodGain * 2) : foodItem.foodGain ))
+    gameData.foodLevel = Math.min(100, gameData.foodLevel + (lifeStage.value === 'kid' ? (foodItem.foodGain * 2) : foodItem.foodGain))
     const actualGain = gameData.foodLevel - oldFoodLevel
     let actualEnergyGain = 0
     if (foodItem.energyGain) {
@@ -308,7 +311,7 @@ export function feedPet(foodId) {
         actualEnergyGain = gameData.energy - oldEnergy
     }
     gameData.feedCount += 1
-    if (isTutorialCompleted.value){
+    if (isTutorialCompleted.value) {
         addCoin(1)
     }
 
@@ -500,15 +503,15 @@ export function spawnHeart() {
     }
     lastClickTime = now;
 
-    let x = 160, y =  lifeStage.value === 'adult'? 110:135
+    let x = 160, y = lifeStage.value === 'adult' ? 110 : 135
 
-    if (!isTutorialCompleted.value && tutorialStep.value !== 4){
+    if (!isTutorialCompleted.value && tutorialStep.value !== 4) {
         return;
     }
-    if (gameData.isGameOver){
+    if (gameData.isGameOver) {
         return;
     }
-    if (gameData.level<=1){
+    if (gameData.level <= 1) {
         return;
     }
     if (tutorialStep.value === 4) {
@@ -521,12 +524,12 @@ export function spawnHeart() {
     if (gameData.level > 1 && isTutorialCompleted.value) {
         comboClicks.value++;
     }
-    if (isCombo5Over.value){
+    if (isCombo5Over.value) {
         startExpireCountdown(COMBO5_DURATION_MS)
-        if(gameData.energy>0){
+        if (gameData.energy > 0) {
             gameData.energy -= 1
             triggerEnergyAnimation()
-        }else {
+        } else {
             if (gameData.foodLevel > 1) {
                 gameData.foodLevel -= 1
                 triggerFoodAnimation()
@@ -550,7 +553,6 @@ export function spawnHeart() {
     gameData.clickCounter++
 
 
-
     addFun(0.01)
     // const coinInterval = isBothStatsZero.value ? 3 : 2
     const coinAmount = 1 * comboMultiplier.value
@@ -567,7 +569,7 @@ export function spawnHeart() {
         console.log(ZeroPlayCount.value)
         console.log(clickLimit)
         ZeroPlayCount.value++
-        if((clickLimit - ZeroPlayCount.value) === 10){
+        if ((clickLimit - ZeroPlayCount.value) === 10) {
             alert(i18n.global.t('pet_in_danger'))
         }
         // Лимит кликов, когда оба показателя на 0
@@ -581,7 +583,6 @@ export function spawnHeart() {
         // Если хотя бы один показатель выше 0 — штрафной счётчик обнуляется
         ZeroPlayCount.value = 0;
     }
-
 
 
     if (comboClicks.value >= 150) {
@@ -613,7 +614,7 @@ export function spawnHeart() {
 
 }
 
-export function addFun(amount = 1){
+export function addFun(amount = 1) {
     if (!gameData.isGameOver) gameData.funLevel = Math.min(100, gameData.funLevel + amount);
 
 }

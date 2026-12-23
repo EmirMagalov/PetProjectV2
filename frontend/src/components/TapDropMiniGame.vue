@@ -7,6 +7,8 @@ import { APP_VERSION } from "@/scripts/imageVersion.js";
 
 const HEALTH_SERUM_CHANCE = 0.005; // 0.5%
 const BURGER_CHANCE = 0.02;       // 2%
+const POOP_CHANCE = 0.22;          // 22% шанс вместо монеты
+const POOP_MIN_SCORE = 25;         // Какашки появляются только при score >= 25
 const BEST_SCORE_STORAGE_KEY = "tap_game_best_score";
 
 const props = defineProps({
@@ -49,6 +51,10 @@ const props = defineProps({
   burgerImg: {
     type: String,
     default: "/food/burger.webp",
+  },
+  poopImg: {
+    type: String,
+    default: "/gamePlay/poop.webp",
   },
   avoidEl: {
     type: Object,
@@ -97,7 +103,7 @@ const gameLayerRef = ref(null);
 const misses = ref(0);
 const score = ref(0);
 const bestScore = ref(loadBestScore());
-const activeTarget = ref(null); // { id, kind: 'coin' | 'health_serum' | 'burger', amount, label, x, y }
+const activeTarget = ref(null); // { id, kind: 'coin' | 'health_serum' | 'burger' | 'poop', amount, label, x, y }
 const flashColor = ref(null); // 'green' | 'red' | null
 
 // Максимум по одному разу за один запуск игры
@@ -176,11 +182,26 @@ function closeGame() {
   emit("update:modelValue", false);
 }
 
+function scheduleNextSpawn() {
+  if (spawnTimer) {
+    clearTimeout(spawnTimer);
+    spawnTimer = null;
+  }
+  spawnTimer = setTimeout(() => {
+    spawnTimer = null;
+    if (props.modelValue) {
+      spawnTarget();
+    }
+  }, getCurrentSpawnDelay());
+}
+
 function registerMiss() {
   if (!props.modelValue) return;
 
-  clearTimeout(lifetimeTimer);
-  lifetimeTimer = null;
+  if (lifetimeTimer) {
+    clearTimeout(lifetimeTimer);
+    lifetimeTimer = null;
+  }
   clearFocus();
 
   misses.value += 1;
@@ -191,11 +212,22 @@ function registerMiss() {
     return;
   }
 
-  spawnTimer = setTimeout(() => {
-    if (props.modelValue) {
-      spawnTarget();
-    }
-  }, getCurrentSpawnDelay());
+  scheduleNextSpawn();
+}
+
+function handleTargetExpired() {
+  if (!props.modelValue || !activeTarget.value) return;
+
+  const expiredKind = activeTarget.value.kind;
+  lifetimeTimer = null;
+  clearFocus();
+
+  if (expiredKind === "poop") {
+    scheduleNextSpawn();
+    return;
+  }
+
+  registerMiss();
 }
 
 function isOverAvoidElement(x, y, canvasEl) {
@@ -231,6 +263,10 @@ function pickTargetReward() {
       roll < HEALTH_SERUM_CHANCE + BURGER_CHANCE
   ) {
     return { kind: "burger", amount: 1, label: "🍔" };
+  }
+
+  if (score.value >= POOP_MIN_SCORE && Math.random() < POOP_CHANCE) {
+    return { kind: "poop", amount: 0, label: "💩" };
   }
 
   return {
@@ -276,7 +312,7 @@ function spawnTarget() {
   emit("target-focus", { x, y, active: true });
 
   lifetimeTimer = setTimeout(() => {
-    registerMiss();
+    handleTargetExpired();
   }, getCurrentTargetLifetime());
 }
 
@@ -301,8 +337,15 @@ function grantTargetReward(target) {
 function handleHit() {
   if (!props.modelValue || !activeTarget.value) return;
 
-  clearTimeout(lifetimeTimer);
-  lifetimeTimer = null;
+  if (activeTarget.value.kind === "poop") {
+    registerMiss();
+    return;
+  }
+
+  if (lifetimeTimer) {
+    clearTimeout(lifetimeTimer);
+    lifetimeTimer = null;
+  }
 
   const hitTarget = { ...activeTarget.value };
   clearFocus();
@@ -317,12 +360,7 @@ function handleHit() {
   triggerFlash("green", 200);
 
   grantTargetReward(hitTarget);
-
-  spawnTimer = setTimeout(() => {
-    if (props.modelValue) {
-      spawnTarget();
-    }
-  }, getCurrentSpawnDelay());
+  scheduleNextSpawn();
 }
 
 async function startNewRun() {
@@ -412,7 +450,9 @@ onUnmounted(() => {
           ? 'bg-amber-400/95 border-2 border-yellow-100 text-amber-950 font-extrabold text-xs'
           : activeTarget.kind === 'health_serum'
             ? 'bg-emerald-500/95 border-2 border-emerald-100 text-white font-extrabold text-[10px]'
-            : 'bg-orange-400/95 border-2 border-amber-100 text-amber-950 font-extrabold text-xs'
+            : activeTarget.kind === 'poop'
+              ? 'bg-amber-950/90 border-2 border-amber-700/80 text-white font-extrabold text-xs'
+              : 'bg-orange-400/95 border-2 border-amber-100 text-amber-950 font-extrabold text-xs'
       "
     >
       <template v-if="activeTarget.kind === 'coin' && coinImg">
@@ -436,9 +476,16 @@ onUnmounted(() => {
           alt="Burger"
           class="w-7 h-7 object-contain pointer-events-none"
       />
+      <img
+          v-else-if="activeTarget.kind === 'poop' && poopImg"
+          :src="`${poopImg}?v=${APP_VERSION}`"
+          alt="Poop"
+          class="w-7 h-7 object-contain pointer-events-none"
+      />
       <span v-else>
         {{ activeTarget.kind === 'coin' ? `+${activeTarget.amount}` : activeTarget.label }}
       </span>
     </button>
   </div>
 </template>
+

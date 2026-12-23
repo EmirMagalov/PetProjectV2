@@ -48,7 +48,7 @@ onUnmounted(() => {
 <template>
   <div
       v-show="location==='home' || location==='food'"
-      class="w-21 absolute   -left-3 z-5 top-17 cursor-pointer pointer-events-none select-none transition-transform duration-200 ease-out"
+      class="w-21 absolute   -left-7 z-5 top-17 cursor-pointer pointer-events-none select-none transition-transform duration-200 ease-out"
       :class="isClicked ? 'scale-[1.02]' : 'scale-100'"
   >
     <img class="w-full h-full object-contain pointer-events-none" src="/other/new_year_tree.webp" alt="">

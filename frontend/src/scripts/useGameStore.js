@@ -245,7 +245,7 @@ const STATUS_DURATIONS = {
     losingLife: 800,
     levelUp: 1500,
     lostWeight:800,
-    gameOver: 0 // Не сбрасываем
+    gameOver: 2500
 }
 const STATUS_PRIORITIES = {
     feed: 1,
@@ -261,11 +261,11 @@ let isProcessingQueue = false
 
 
 export function showStatus(type, payload = null) {
-    if (type === 'gameOver') {
-        statusQueue.value = [] // Очищаем очередь при смерти
-        currentStatus.value = {type, payload}
-        return
-    }
+    // if (type === 'gameOver') {
+    //     statusQueue.value = [] // Очищаем очередь при смерти
+    //     currentStatus.value = {type, payload}
+    //     return
+    // }
 
     if (type === 'levelUp') {
         localStorage.setItem('pending_level_up', JSON.stringify({
@@ -312,23 +312,24 @@ function processStatusQueue() {
 
 export const activeStatus = computed(() => {
     // Если ничего не происходит и игра не окончена
-    if (!currentStatus.value && !gameData.isGameOver) {
-        return {show: false}
-    }
-
+    // if (!currentStatus.value && !gameData.isGameOver) {
+    //     return {show: false}
+    // }
+    const type = currentStatus.value?.type
+    const payload = currentStatus.value?.payload
     // Приоритет 1: Смерть питомца
-    if (gameData.isGameOver || currentStatus.value?.type === 'gameOver') {
+    if (type === 'gameOver') {
         return {
             show: true,
-            // text: i18n.global.t('store.pet_died'),
+            text: i18n.global.t('store.pet_died'),
             weight:25,
             height:25,
-            bgColor: ""
+            bgColor: "bg-[#A0A0A0]/60",
+            textColor: "text-[#99004C]",
         }
     }
 
-    const type = currentStatus.value?.type
-    const payload = currentStatus.value?.payload
+
 
     // Приоритет 2: Повышение уровня
     if (type === 'levelUp') {
