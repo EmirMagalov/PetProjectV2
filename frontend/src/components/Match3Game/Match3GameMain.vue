@@ -224,7 +224,8 @@ function getRandomFruit() {
                 width: cellSize + 'px',
                 height: cellSize + 'px',
                 left: (cell.c * cellStep + 5 + gridOffsetX) + 'px',
-                top: (cell.r * cellStep + 5 + gridOffsetY) + 'px'
+                top: (cell.r * cellStep + 5 + gridOffsetY) + 'px',
+                '--drop-offset': (cell.dropOffset || 1)
               }"
           >
             <div v-if="cell.jelly > 0" class="relative w-full h-full flex items-center justify-center">
@@ -250,12 +251,13 @@ function getRandomFruit() {
                 alt="obstacle"
             />
             <img
-                v-else-if="cell.isRainbow && !flyingRainbow"
+                v-else-if="cell.isRainbow"
                 :src="rainbowImage"
                 class="animate-bounce brightness-200 object-contain drop-shadow-md pointer-events-none"
                 :style="{ width: (cellSize * 0.9) + 'px', height: (cellSize * 0.9) + 'px' }"
                 alt="rainbow"
             />
+
             <img
                 v-else-if="cell.isKivano"
                 :src="kivanoImage"
@@ -286,9 +288,10 @@ function getRandomFruit() {
                   alt="candy"
               />
 
-              <div v-if="cell.chained" class="absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
+              <div v-if="cell.chained" class="chained-lock-overlay absolute inset-0 flex items-center justify-center bg-black/40 rounded-xl">
                 <img class="opacity-80" :style="{ width: (cellSize * 0.55) + 'px' }" src="/gamePlay/lock.webp" alt="">
               </div>
+
             </div>
           </div>
         </TransitionGroup>
@@ -549,12 +552,12 @@ function getRandomFruit() {
 }
 
 .candy-enter-active {
-  transition: all 0.3s ease;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease-out;
 }
 
 .candy-enter-from {
   opacity: 0;
-  transform: scale(0);
+  transform: translateY(calc(-100% * var(--drop-offset, 1) - 24px)) scale(0.95);
 }
 
 .badge-fade-enter-active {
@@ -636,7 +639,7 @@ function getRandomFruit() {
 }
 
 .rainbow-blink {
-  animation: rainbowBlink 0.3s ease-in-out 3;
+  animation: rainbowBlink 0.3s ease-in-out 2;
   z-index: 25 !important;
 }
 

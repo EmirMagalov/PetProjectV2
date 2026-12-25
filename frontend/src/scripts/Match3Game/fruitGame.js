@@ -200,7 +200,8 @@ function createCell(
     unbreakable = false,
     chained = false,
     jelly = 0,
-    jellyImage = null
+    jellyImage = null,
+    dropOffset = 0
 ) {
     return {
         id: nextId++,
@@ -213,7 +214,8 @@ function createCell(
         unbreakable,
         chained,
         jelly,
-        jellyImage
+        jellyImage,
+        dropOffset
     }
 }
 
@@ -310,6 +312,39 @@ export function showFloatingBadge(text, colorClass = 'text-pink-300', shadowStyl
 
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function findCellById(targetId) {
+    for (let r = 0; r < gridRows.value; r++) {
+        for (let c = 0; c < gridCols.value; c++) {
+            const cell = board.value[r]?.[c]
+            if (cell && cell.id === targetId) return {r, c, cell}
+        }
+    }
+    return null
+}
+
+function collectBoostSnapshot(cell, r, c, excludeId = null) {
+    if (!cell || cell.id === excludeId) return null
+    if (cell.isKivano) return {id: cell.id, kind: 'kivano', r, c, type: cell.type}
+    if (cell.isLemon) return {id: cell.id, kind: 'lemon', r, c, type: cell.type}
+    if (cell.isDurian) return {id: cell.id, kind: 'durian', r, c, type: cell.type}
+    if (cell.isRainbow) return {id: cell.id, kind: 'rainbow', r, c, type: cell.type || CANDIES[0]}
+    return null
+}
+
+async function runChainQueue(queue, triggeredIds) {
+    for (const item of queue) {
+        if (!item || triggeredIds.has(item.id)) continue
+        const found = findCellById(item.id)
+        if (!found) continue
+
+        triggeredIds.add(item.id)
+        if (item.kind === 'kivano') await activateKivano(found.r, found.c, {skipGravity: true, triggeredIds})
+        else if (item.kind === 'lemon') await activateLemon(found.r, found.c, {skipGravity: true, triggeredIds})
+        else if (item.kind === 'durian') await activateDurian(found.r, found.c, {skipGravity: true, triggeredIds})
+        else if (item.kind === 'rainbow') await processRainbowActivation(item.type, {r: found.r, c: found.c}, {skipGravity: true, triggeredIds})
+    }
 }
 
 // =====================================================================
@@ -601,13 +636,11 @@ async function evaluateSwipe(diffX, diffY) {
     if (targetR >= 0 && targetR < gridRows.value && targetC >= 0 && targetC < gridCols.value) {
         const cell1 = board.value[r]?.[c]
         const cell2 = board.value[targetR]?.[targetC]
-        if (
-            cell1 && cell2 &&
-            !cell1.obstacle && cell1.jelly === 0 && !cell1.unbreakable && !cell1.chained &&
-            !cell2.obstacle && cell2.jelly === 0 && !cell2.unbreakable && !cell2.chained &&
-            (cell1.type || cell1.isRainbow || cell1.isKivano || cell1.isLemon || cell1.isDurian) &&
-            (cell2.type || cell2.isRainbow || cell2.isKivano || cell2.isLemon || cell2.isDurian)
-        ) {
+        const isMovable1 = cell1 && !cell1.obstacle && cell1.jelly === 0 && !cell1.unbreakable && !cell1.chained &&
+            (cell1.type || cell1.isRainbow || cell1.isKivano || cell1.isLemon || cell1.isDurian)
+        const isEmptyOrMovable2 = cell2 && !cell2.obstacle && cell2.jelly === 0 && !cell2.unbreakable && !cell2.chained
+
+        if (isMovable1 && isEmptyOrMovable2) {
             await trySwap(r, c, targetR, targetC)
         }
     }
@@ -911,6 +944,48 @@ function findMatchGroups(currentBoard, swappedCoords = null) {
 // =====================================================================
 // 9. АКТИВАЦИЯ БУСТОВ И СВАПЫ
 // =====================================================================
+function collectRainbowPositions(currentBoard, usedIds = new Set()) {
+    const list = []
+    for (let r = 0; r < gridRows.value; r++) {
+        for (let c = 0; c < gridCols.value; c++) {
+            const cell = currentBoard[r]?.[c]
+            if (cell?.isRainbow && !usedIds.has(cell.id)) {
+                list.push({r, c, id: cell.id})
+            }
+        }
+    }
+    return list
+}
+
+function pickRandomBoardFruitType(usedTypes = new Set()) {
+    const allTypes = []
+    const unusedTypes = []
+
+    for (let r = 0; r < gridRows.value; r++) {
+        for (let c = 0; c < gridCols.value; c++) {
+            const candidate = board.value[r]?.[c]
+            if (
+                candidate?.type &&
+                !candidate.obstacle &&
+                candidate.jelly === 0 &&
+                !candidate.unbreakable &&
+                !candidate.chained
+            ) {
+                allTypes.push(candidate.type)
+                if (!usedTypes.has(candidate.type)) {
+                    unusedTypes.push(candidate.type)
+                }
+            }
+        }
+    }
+
+    const pool = unusedTypes.length > 0 ? unusedTypes : allTypes
+    if (pool.length > 0) {
+        return pool[Math.floor(Math.random() * pool.length)]
+    }
+    return CANDIES[Math.floor(Math.random() * CANDIES.length)]
+}
+
 async function trySwap(r1, c1, r2, c2) {
     isProcessing.value = true
 
@@ -922,35 +997,68 @@ async function trySwap(r1, c1, r2, c2) {
 
     if (isCell1Boost && isCell2Boost) {
         moves.value--
-        let fruitTypeForRainbow = CANDIES[0]
-        outerLoop: for (let r = 0; r < gridRows.value; r++) {
-            for (let c = 0; c < gridCols.value; c++) {
-                const candidate = board.value[r]?.[c]
-                if (candidate?.type) {
-                    fruitTypeForRainbow = candidate.type
-                    break outerLoop
-                }
-            }
-        }
 
         swapCellObjects(r1, c1, r2, c2)
         await sleep(200)
 
-        const updatedCell1 = board.value[r1][c1]
-        const updatedCell2 = board.value[r2][c2]
+        const u1 = board.value[r1]?.[c1]
+        const u2 = board.value[r2]?.[c2]
 
-        const activeTasks = []
-        if (updatedCell1.isRainbow) activeTasks.push(processRainbowActivation(fruitTypeForRainbow, {r: r1, c: c1}))
-        else if (updatedCell1.isLemon) activeTasks.push(activateLemon(r1, c1))
-        else if (updatedCell1.isKivano) activeTasks.push(activateKivano(r1, c1))
-        else if (updatedCell1.isDurian) activeTasks.push(activateDurian(r1, c1))
+        // Спец-кейс: 2, 3, 4, 5+ драгонфруктов в комбо
+        if (u1?.isRainbow && u2?.isRainbow) {
+            showFloatingBadge("match3.juicy_explosion", "text-[#66FF66]", "0 4px 15px rgba(6, 182, 212, 0.6)")
 
-        if (updatedCell2.isRainbow) activeTasks.push(processRainbowActivation(fruitTypeForRainbow, {r: r2, c: c2}))
-        else if (updatedCell2.isLemon) activeTasks.push(activateLemon(r2, c2))
-        else if (updatedCell2.isKivano) activeTasks.push(activateKivano(r2, c2))
-        else if (updatedCell2.isDurian) activeTasks.push(activateDurian(r2, c2))
+            const triggeredIds = new Set([u1.id, u2.id])
+            const usedFruitTypes = new Set()
 
-        await Promise.all(activeTasks)
+            const firstType = pickRandomBoardFruitType(usedFruitTypes)
+            usedFruitTypes.add(firstType)
+            await processRainbowActivation(firstType, {r: r1, c: c1}, {skipGravity: true, triggeredIds})
+
+            const secondType = pickRandomBoardFruitType(usedFruitTypes)
+            usedFruitTypes.add(secondType)
+            const secondPos = findCellById(u2.id) || {r: r2, c: c2}
+            await processRainbowActivation(secondType, {r: secondPos.r, c: secondPos.c}, {skipGravity: true, triggeredIds})
+
+            let safety = 0
+            while (safety < 20) {
+                safety++
+                const extraRainbows = collectRainbowPositions(board.value, triggeredIds)
+                if (extraRainbows.length === 0) break
+
+                const nextRainbow = extraRainbows[0]
+                triggeredIds.add(nextRainbow.id)
+
+                const fruitType = pickRandomBoardFruitType(usedFruitTypes)
+                usedFruitTypes.add(fruitType)
+
+                await processRainbowActivation(fruitType, {r: nextRainbow.r, c: nextRainbow.c}, {skipGravity: true, triggeredIds})
+            }
+
+            await sleep(200)
+            applyGravityAndSpawn()
+            await sleep(400)
+            await processMatchesAndDrop()
+            finishTurnChecks()
+            return
+        }
+
+        const triggeredIds = new Set()
+        const queue = []
+        if (u1) {
+            const snap1 = collectBoostSnapshot(u1, r1, c1)
+            if (snap1) queue.push(snap1)
+        }
+        if (u2) {
+            const snap2 = collectBoostSnapshot(u2, r2, c2)
+            if (snap2) queue.push(snap2)
+        }
+
+        await runChainQueue(queue, triggeredIds)
+
+        await sleep(200)
+        applyGravityAndSpawn()
+        await sleep(400)
         await processMatchesAndDrop()
         finishTurnChecks()
         return
@@ -993,7 +1101,7 @@ async function trySwap(r1, c1, r2, c2) {
         if (boostPos && boostType) {
             if (boostType === 'durian') await activateDurian(boostPos.r, boostPos.c)
             else if (boostType === 'rainbow') {
-                const targetType = board.value[boostPos.r]?.[boostPos.c]?.type || CANDIES[0]
+                const targetType = board.value[boostPos.r]?.[boostPos.c]?.type || pickRandomBoardFruitType()
                 showFloatingBadge("match3.juicy_explosion", "text-[#66FF66]", "0 4px 15px rgba(6, 182, 212, 0.6)")
                 await processRainbowActivation(targetType, boostPos)
             } else if (boostType === 'lemon') await activateLemon(boostPos.r, boostPos.c)
@@ -1010,19 +1118,31 @@ async function trySwap(r1, c1, r2, c2) {
 
     let rainbowActivated = false
     let targetFruitType = null
-    if (updatedCell1.isRainbow && !updatedCell2.obstacle && updatedCell2.jelly === 0 && !updatedCell2.unbreakable && !updatedCell2.chained && updatedCell2.type) {
+
+    const isEmptyFreeCell = (cell) =>
+        cell &&
+        !cell.obstacle &&
+        cell.jelly === 0 &&
+        !cell.unbreakable &&
+        !cell.chained &&
+        !cell.isRainbow &&
+        !cell.isKivano &&
+        !cell.isLemon &&
+        !cell.isDurian
+
+    if (updatedCell1.isRainbow && isEmptyFreeCell(updatedCell2)) {
         rainbowActivated = true
-        targetFruitType = updatedCell2.type
-    } else if (updatedCell2.isRainbow && !updatedCell1.obstacle && updatedCell1.jelly === 0 && !updatedCell1.unbreakable && !updatedCell1.chained && updatedCell1.type) {
+        targetFruitType = updatedCell2.type || pickRandomBoardFruitType()
+    } else if (updatedCell2.isRainbow && isEmptyFreeCell(updatedCell1)) {
         rainbowActivated = true
-        targetFruitType = updatedCell1.type
+        targetFruitType = updatedCell1.type || pickRandomBoardFruitType()
     }
 
     if (rainbowActivated) {
         moves.value--
         showFloatingBadge("match3.juicy_explosion", "text-[#66FF66]", "0 4px 15px rgba(6, 182, 212, 0.6)")
         const rainbowPosCoord = updatedCell2.isRainbow ? {r: r2, c: c2} : {r: r1, c: c1}
-        await processRainbowActivation(targetFruitType || CANDIES[0], rainbowPosCoord)
+        await processRainbowActivation(targetFruitType || pickRandomBoardFruitType(), rainbowPosCoord)
         await processMatchesAndDrop()
         finishTurnChecks()
         return
@@ -1064,9 +1184,13 @@ function finishTurnChecks() {
     isProcessing.value = false
 }
 
-async function activateDurian(r, c) {
+async function activateDurian(r, c, opts = {}) {
+    const {skipGravity = false, triggeredIds = new Set()} = opts
     const rows = gridRows.value
     const cols = gridCols.value
+    const sourceCell = board.value[r]?.[c]
+    if (sourceCell) triggeredIds.add(sourceCell.id)
+
     showFloatingBadge("match3.durian_blast", "text-amber-500", "0 4px 15px rgba(217, 119, 6, 0.6)")
 
     const affectedCoords = new Set()
@@ -1076,10 +1200,7 @@ async function activateDurian(r, c) {
         }
     }
 
-    const triggeredKivanos = []
-    const rainbowsToActivate = []
-    const secondaryLemons = []
-    const secondaryDurians = []
+    const chainQueue = []
     const targetsToDamage = new Set()
     const cellsToBreakChain = new Set()
 
@@ -1087,10 +1208,11 @@ async function activateDurian(r, c) {
         const [row, col] = str.split(',').map(Number)
         const cell = board.value[row]?.[col]
         if (!cell) return
-        if (cell.isKivano) triggeredKivanos.push({r: row, c: col})
-        else if (cell.isLemon) secondaryLemons.push({r: row, c: col})
-        else if (cell.isDurian && !(row === r && col === c)) secondaryDurians.push({r: row, c: col})
-        else if (cell.isRainbow) rainbowsToActivate.push({r: row, c: col, type: cell.type || CANDIES[0]})
+
+        const snap = collectBoostSnapshot(cell, row, col, sourceCell?.id)
+        if (snap && !triggeredIds.has(snap.id)) {
+            chainQueue.push(snap)
+        }
 
         if (isJellyLevel.value && cell.jelly > 0) targetsToDamage.add(`${row},${col}`)
         else if (!isJellyLevel.value && cell.obstacle) targetsToDamage.add(`${row},${col}`)
@@ -1122,19 +1244,22 @@ async function activateDurian(r, c) {
         if (board.value[row]?.[col]) board.value[row][col].chained = false
     })
 
-    for (const kiv of triggeredKivanos) await activateKivano(kiv.r, kiv.c)
-    for (const lem of secondaryLemons) await activateLemon(lem.r, lem.c)
-    for (const dur of secondaryDurians) await activateDurian(dur.r, dur.c)
-    for (const rb of rainbowsToActivate) await processRainbowActivation(rb.type, {r: rb.r, c: rb.c})
+    await runChainQueue(chainQueue, triggeredIds)
 
-    await sleep(300)
-    applyGravityAndSpawn()
-    await sleep(400)
+    if (!skipGravity) {
+        await sleep(300)
+        applyGravityAndSpawn()
+        await sleep(400)
+    }
 }
 
-async function activateLemon(r, c) {
+async function activateLemon(r, c, opts = {}) {
+    const {skipGravity = false, triggeredIds = new Set()} = opts
     const rows = gridRows.value
     const cols = gridCols.value
+    const sourceCell = board.value[r]?.[c]
+    if (sourceCell) triggeredIds.add(sourceCell.id)
+
     const wavesMap = new Map()
     const affectedCoords = new Set()
 
@@ -1151,20 +1276,16 @@ async function activateLemon(r, c) {
 
     showFloatingBadge("match3.lemon_blast", "text-yellow-300", "0 4px 15px rgba(234, 179, 8, 0.6)")
 
-    const triggeredKivanos = []
-    const rainbowsToActivate = []
-    const secondaryLemons = []
-    const secondaryDurians = []
-
+    const chainQueue = []
     affectedCoords.forEach(str => {
         const [row, col] = str.split(',').map(Number)
         if (row === r && col === c) return
         const cell = board.value[row]?.[col]
         if (!cell) return
-        if (cell.isKivano) triggeredKivanos.push({r: row, c: col})
-        else if (cell.isDurian) secondaryDurians.push({r: row, c: col})
-        else if (cell.isLemon) secondaryLemons.push({r: row, c: col})
-        else if (cell.isRainbow) rainbowsToActivate.push({r: row, c: col, type: cell.type || CANDIES[0]})
+        const snap = collectBoostSnapshot(cell, row, col, sourceCell?.id)
+        if (snap && !triggeredIds.has(snap.id)) {
+            chainQueue.push(snap)
+        }
     })
 
     const sortedDistances = Array.from(wavesMap.keys()).sort((a, b) => a - b)
@@ -1193,24 +1314,22 @@ async function activateLemon(r, c) {
         })
     }
 
-    for (const rb of rainbowsToActivate) await processRainbowActivation(rb.type, {r: rb.r, c: rb.c})
-    for (const kiv of triggeredKivanos) await activateKivano(kiv.r, kiv.c)
-    for (const dur of secondaryDurians) await activateDurian(dur.r, dur.c)
-    for (const lem of secondaryLemons) {
-        if (board.value[lem.r]?.[lem.c]?.isLemon) {
-            board.value[lem.r][lem.c].isLemon = false
-            await activateLemon(lem.r, lem.c)
-        }
-    }
+    await runChainQueue(chainQueue, triggeredIds)
 
-    await sleep(400)
-    applyGravityAndSpawn()
-    await sleep(400)
+    if (!skipGravity) {
+        await sleep(400)
+        applyGravityAndSpawn()
+        await sleep(400)
+    }
 }
 
-async function activateKivano(r, c) {
+async function activateKivano(r, c, opts = {}) {
+    const {skipGravity = false, triggeredIds = new Set()} = opts
     const rows = gridRows.value
     const cols = gridCols.value
+    const sourceCell = board.value[r]?.[c]
+    if (sourceCell) triggeredIds.add(sourceCell.id)
+
     const targets = []
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
@@ -1219,6 +1338,7 @@ async function activateKivano(r, c) {
             if (isJellyLevel.value && cell.jelly > 0) targets.push({r: row, c: col, type: 'jelly'})
             else if (!isJellyLevel.value && cell.obstacle) targets.push({r: row, c: col, type: 'obstacle'})
             else if (cell.chained) targets.push({r: row, c: col, type: 'chain'})
+            else if (cell.unbreakable) targets.push({r: row, c: col, type: 'stone'})
         }
     }
 
@@ -1226,15 +1346,37 @@ async function activateKivano(r, c) {
 
     if (targets.length > 0) {
         const target = targets[Math.floor(Math.random() * targets.length)]
-        flyingKivano.value = { startX: c, startY: r, endX: target.c, endY: target.r }
+        flyingKivano.value = {startX: c, startY: r, endX: target.c, endY: target.r}
         showFloatingBadge("match3.kivano_attack", "text-lime-300", "0 4px 15px rgba(132, 204, 22, 0.6)")
         await sleep(600)
         flyingKivano.value = null
+
         const targetCell = board.value[target.r]?.[target.c]
         if (targetCell) {
-            if (target.type === 'chain') targetCell.chained = false
-            else if (isJellyLevel.value) targetCell.jelly = Math.max(0, targetCell.jelly - 1)
-            else targetCell.obstacle = null
+            targetCell.isBlinking = true
+            await sleep(450)
+
+            if (target.type === 'chain') {
+                targetCell.chained = false
+                targetCell.isBlinking = false
+                targetCell.id = nextId++
+            } else if (target.type === 'stone') {
+                targetCell.unbreakable = false
+                targetCell.type = null
+                targetCell.isBlinking = false
+                targetCell.id = nextId++
+            } else if (isJellyLevel.value) {
+                targetCell.jelly = Math.max(0, targetCell.jelly - 1)
+                if (targetCell.jelly === 0) {
+                    targetCell.jellyImage = null
+                    targetCell.id = nextId++
+                }
+                targetCell.isBlinking = false
+            } else {
+                targetCell.obstacle = null
+                targetCell.isBlinking = false
+                targetCell.id = nextId++
+            }
             score.value += 500
         }
     } else {
@@ -1242,79 +1384,98 @@ async function activateKivano(r, c) {
         await sleep(300)
     }
 
-    applyGravityAndSpawn()
-    await sleep(400)
+    if (!skipGravity) {
+        applyGravityAndSpawn()
+        await sleep(400)
+    }
 }
 
-async function processRainbowActivation(fruitType, rainbowPos) {
+async function processRainbowActivation(fruitType, rainbowPos, opts = {}) {
+    const {skipGravity = false, triggeredIds = new Set()} = opts
     const rows = gridRows.value
     const cols = gridCols.value
     const targetsToRemove = []
+
+    const sourceCell = board.value[rainbowPos.r]?.[rainbowPos.c]
+    if (sourceCell) triggeredIds.add(sourceCell.id)
 
     if (board.value[rainbowPos.r]?.[rainbowPos.c] !== null) {
         board.value[rainbowPos.r][rainbowPos.c] = createCell(null, null)
     }
 
+    const resolvedFruitType = fruitType || pickRandomBoardFruitType()
+
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
             const cell = board.value[r]?.[c]
-            if (cell && cell.type === fruitType && !cell.unbreakable && !cell.chained && !cell.obstacle && cell.jelly === 0) {
+            if (cell && cell.type === resolvedFruitType && !cell.unbreakable && !cell.chained && !cell.obstacle && cell.jelly === 0) {
                 targetsToRemove.push({r, c})
             }
         }
     }
 
-    let currentPos = { ...rainbowPos }
+    const chainQueue = []
+    let currentPos = {...rainbowPos}
 
-    for (const target of targetsToRemove) {
-        const checkCell = board.value[target.r]?.[target.c]
-        if (!checkCell) continue
+    try {
+        for (const target of targetsToRemove) {
+            const checkCell = board.value[target.r]?.[target.c]
+            if (!checkCell || checkCell.type !== resolvedFruitType) continue
 
-        flyingRainbow.value = {
-            startX: currentPos.c,
-            startY: currentPos.r,
-            endX: target.c,
-            endY: target.r
-        }
-
-        await sleep(300)
-        currentPos = { r: target.r, c: target.c }
-        checkCell.isBlinking = true
-        board.value[target.r][target.c] = createCell(null, null)
-
-        const neighbors = [
-            {r: target.r - 1, c: target.c},
-            {r: target.r + 1, c: target.c},
-            {r: target.r, c: target.c - 1},
-            {r: target.r, c: target.c + 1}
-        ]
-
-        neighbors.forEach(n => {
-            if (n.r >= 0 && n.r < rows && n.c >= 0 && n.c < cols) {
-                const neighborCell = board.value[n.r]?.[n.c]
-                if (!neighborCell) return
-                if (isJellyLevel.value && neighborCell.jelly > 0) {
-                    neighborCell.jelly = Math.max(0, neighborCell.jelly - 1)
-                    score.value += 200
-                } else if (!isJellyLevel.value && neighborCell.obstacle) {
-                    neighborCell.obstacle = null
-                    score.value += 200
-                }
-                if (neighborCell.chained) {
-                    neighborCell.chained = false
-                    score.value += 200
-                }
+            flyingRainbow.value = {
+                startX: currentPos.c,
+                startY: currentPos.r,
+                endX: target.c,
+                endY: target.r
             }
-        })
+
+            await sleep(300)
+            currentPos = {r: target.r, c: target.c}
+            checkCell.isBlinking = true
+            board.value[target.r][target.c] = createCell(null, null)
+
+            const neighbors = [
+                {r: target.r - 1, c: target.c},
+                {r: target.r + 1, c: target.c},
+                {r: target.r, c: target.c - 1},
+                {r: target.r, c: target.c + 1}
+            ]
+
+            neighbors.forEach(n => {
+                if (n.r >= 0 && n.r < rows && n.c >= 0 && n.c < cols) {
+                    const neighborCell = board.value[n.r]?.[n.c]
+                    if (!neighborCell) return
+                    const snap = collectBoostSnapshot(neighborCell, n.r, n.c)
+                    if (snap && !triggeredIds.has(snap.id)) {
+                        chainQueue.push(snap)
+                    }
+                    if (isJellyLevel.value && neighborCell.jelly > 0) {
+                        neighborCell.jelly = Math.max(0, neighborCell.jelly - 1)
+                        score.value += 200
+                    } else if (!isJellyLevel.value && neighborCell.obstacle) {
+                        neighborCell.obstacle = null
+                        score.value += 200
+                    }
+                    if (neighborCell.chained) {
+                        neighborCell.chained = false
+                        score.value += 200
+                    }
+                }
+            })
+        }
+    } finally {
+        flyingRainbow.value = null
     }
 
-    flyingRainbow.value = null
-    await sleep(100)
-    await nextTick()
-    await sleep(200)
-    applyGravityAndSpawn()
-    await sleep(400)
-    await processMatchesAndDrop()
+    await runChainQueue(chainQueue, triggeredIds)
+
+    if (!skipGravity) {
+        await sleep(100)
+        await nextTick()
+        await sleep(200)
+        applyGravityAndSpawn()
+        await sleep(400)
+    }
 }
 
 // =====================================================================
@@ -1336,42 +1497,51 @@ function applyGravityAndSpawn() {
         }
         if (indices.length === 0) continue
 
-        const segments = []
-        let currentSegment = []
+        // Все элементы (включая варенье, коробки, лёд, цепи и фрукты) падают вниз;
+        // пустые клетки сверху заполняются новыми фруктами с dropOffset.
+        const fallingItems = colCells.filter(
+            cell => cell && (
+                cell.type !== null ||
+                cell.isRainbow ||
+                cell.isKivano ||
+                cell.isLemon ||
+                cell.isDurian ||
+                cell.obstacle ||
+                cell.unbreakable ||
+                cell.chained ||
+                cell.jelly > 0
+            )
+        )
+        const emptyCount = colCells.length - fallingItems.length
+        const spawnHeight = emptyCount + 1
+        const spawnedCandies = []
 
-        for (let i = 0; i < colCells.length; i++) {
-            const cell = colCells[i]
-            if (cell.obstacle || cell.jelly > 0 || cell.unbreakable || cell.chained) {
-                if (currentSegment.length > 0) { segments.push(currentSegment); currentSegment = [] }
-                segments.push([cell])
-            } else {
-                currentSegment.push(cell)
-            }
+        for (let i = 0; i < emptyCount; i++) {
+            const randomCandy = CANDIES[Math.floor(Math.random() * CANDIES.length)]
+            spawnedCandies.push(
+                createCell(
+                    randomCandy,
+                    null,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    0,
+                    null,
+                    spawnHeight
+                )
+            )
         }
-        if (currentSegment.length > 0) segments.push(currentSegment)
 
-        const newColCells = []
-        for (const seg of segments) {
-            if (seg.length === 1 && (seg[0]?.obstacle || seg[0]?.jelly > 0 || seg[0]?.unbreakable || seg[0]?.chained)) {
-                newColCells.push(seg[0])
-            } else {
-                const candiesInSeg = seg.filter(cell => cell && (cell.type !== null || cell.isRainbow || cell.isKivano || cell.isLemon || cell.isDurian))
-                const emptyCount = seg.length - candiesInSeg.length
-                const spawnedCandies = []
-                for (let i = 0; i < emptyCount; i++) {
-                    const randomCandy = CANDIES[Math.floor(Math.random() * CANDIES.length)]
-                    spawnedCandies.push(createCell(randomCandy, null))
-                }
-                newColCells.push(...spawnedCandies, ...candiesInSeg)
-            }
-        }
+        const newColCells = [...spawnedCandies, ...fallingItems]
 
         for (let i = 0; i < indices.length; i++) {
             board.value[indices[i]][c] = newColCells[i]
         }
     }
 }
-
 async function processMatchesAndDrop() {
     let group = findMatchGroups(board.value)
     const rows = gridRows.value
