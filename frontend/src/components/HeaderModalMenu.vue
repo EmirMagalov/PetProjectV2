@@ -176,14 +176,18 @@ function openBotForGeo() {
             <!-- Вкладка "Стрик" -->
             <div v-if="activeTab === 'streak'" class="flex flex-col gap-2.5 mt-1">
               <!-- Карточка текущего стрика -->
-              <div class="flex items-center justify-between bg-gradient-to-r from-amber-100/90 to-sky-100/90 p-3 rounded-2xl border border-[#3399FF]/50">
-                <div>
-                  <div class="text-[11px] font-semibold text-gray-600">
-                    {{ $i18n.locale === 'ru' ? 'Серия входов' : 'Login streak' }}
+              <div class="flex items-center justify-center bg-gradient-to-r from-amber-100/90 to-sky-100/90 p-3 rounded-2xl border border-[#3399FF]/50">
+                <div class="text-center">
+                  <div class="text-lg font-semibold text-gray-600">
+                    {{ $i18n.locale === 'ru' ? 'Ежедневная серия' : 'Daily Streak' }}
                   </div>
-                  <div class="text-lg font-extrabold text-gray-900">
-                    {{ currentStreak }} {{ $i18n.locale === 'ru' ? 'дн.' : 'd' }}
+                  <div class="relative inline-flex items-center justify-center w-20 h-20 text-lg font-extrabold text-white text-shadow-md text-shadow-black">
+                    <img src="/gamePlay/calendar.webp" class="w-full h-full object-contain" alt="">
+                    <span class="absolute inset-0 flex items-center justify-center pt-3 drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]">
+    {{ currentStreak }}
+  </span>
                   </div>
+
                 </div>
 <!--                <div class="text-right">-->
 <!--                  <div class="text-[11px] font-semibold text-gray-600">-->
