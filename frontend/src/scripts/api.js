@@ -171,6 +171,9 @@ export async function initGameData() {
                 gameData.referredBy = serverData.referred_by || false
                 gameData.isGameOver = serverData.is_game_over || false
                 gameData.match3Level = serverData.match3_level || 1
+                gameData.login_streak = serverData.login_streak ?? 0
+                gameData.last_streak_date = serverData.last_streak_date || ''
+                gameData.streak_claimed_date = serverData.streak_claimed_date || ''
                 gameData.user_mood = serverData.mood_state || null
 
                 if (serverData.language) {
@@ -287,6 +290,9 @@ function getPayload() {
         language: gameData.language,
         is_game_over:gameData.isGameOver,
         match3_level:gameData.match3Level,
+        login_streak: gameData.login_streak,
+        last_streak_date: gameData.last_streak_date,
+        streak_claimed_date: gameData.streak_claimed_date,
         last_update: Math.floor(Date.now() / 1000)
     }
 }

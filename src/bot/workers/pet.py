@@ -278,15 +278,15 @@ async def process_pet_notifications(pet: PetModel, now: float):
             pet.fortune_notified = False
             is_notified_changed = True
 
-    if not getattr(pet, "daily_tasks_notified", False):
-        if await send_telegram_message(
-                pet.tg_id,
-                m["daily_tasks"],
-                last_act,
-                lang
-        ):
-            pet.daily_tasks_notified = True
-            is_notified_changed = True
+    # if not getattr(pet, "daily_tasks_notified", False):
+    #     if await send_telegram_message(
+    #             pet.tg_id,
+    #             m["daily_tasks"],
+    #             last_act,
+    #             lang
+    #     ):
+    #         pet.daily_tasks_notified = True
+    #         is_notified_changed = True
 
     # Сохраняем измененные состояния
     if is_notified_changed:

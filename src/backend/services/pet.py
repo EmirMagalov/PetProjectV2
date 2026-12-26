@@ -12,7 +12,7 @@ FOOD_PER_MIN_SICK = 0.20
 ENERGY_PER_MIN_HEALTHY = 0.1
 ENERGY_PER_MIN_SICK = 0.15
 
-FUN_PER_MIN = 0.1
+FUN_PER_MIN = 0.08
 
 
 async def pet_tick_job():

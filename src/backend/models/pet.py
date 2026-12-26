@@ -1,5 +1,20 @@
 from tortoise import fields, models
 
+STREAK_REWARDS = {
+    1: {"coins": 50, "exp": 30},
+    2: {"coins": 80, "exp": 45},
+    3: {"coins": 120, "exp": 60},
+    4: {"coins": 180, "exp": 80},
+    5: {"coins": 250, "exp": 110},
+    6: {"coins": 350, "exp": 150},
+    7: {"coins": 600, "exp": 250},
+}
+
+
+def get_streak_reward(streak_day: int) -> dict:
+    day = ((max(1, streak_day) - 1) % len(STREAK_REWARDS)) + 1
+    return STREAK_REWARDS[day]
+
 TASKS_CONFIG = {
     "feed": {"target": 5, "reward": 50, "exp": 40},
     "wash": {"target": 2, "reward": 30, "exp": 30},
@@ -133,6 +148,11 @@ class Pet(models.Model):
     # Ежедневные задания (храним в формате JSON: {"feed": {"progress": 3, "claimed": false}, ...})
     daily_tasks = fields.JSONField(default=get_fresh_daily_tasks, null=True)  # 👈 Добавили null=True
     tasks_reset_date = fields.CharField(max_length=20, default="", null=True)
+
+    # Стрик ежедневных входов
+    login_streak = fields.IntField(default=0)
+    last_streak_date = fields.CharField(max_length=20, default="", null=True)
+    streak_claimed_date = fields.CharField(max_length=20, default="", null=True)
 
     # Прочее
     season = fields.CharField(max_length=20, default="summer")

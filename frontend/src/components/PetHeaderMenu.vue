@@ -14,7 +14,7 @@ import ProgressBar from "@/components/ProgressBar.vue";
 import {comboClicks} from "@/scripts/actions.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 
-import {hasAvailableRewards} from "@/scripts/dealyTasks.js";
+import {canClaimStreak} from "@/scripts/streak.js";
 import {expPercentage} from "@/scripts/level.js";
 import HeaderModalMenu from "@/components/HeaderModalMenu.vue";
 
@@ -122,7 +122,7 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
         </div>
       </div>
       <div v-else>
-        <div v-if="hasAvailableRewards"
+        <div v-if="canClaimStreak"
              class="absolute rounded-full animate-pulse p-0.5 w-8 h-8 left-0 -bottom-6 ">
           <img class="relative" src="/gamePlay/calendar.webp" alt="">
         </div>
@@ -319,3 +319,4 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
   opacity: 0;
 }
 </style>
+
