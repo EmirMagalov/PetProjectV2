@@ -1,6 +1,6 @@
 import random
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dt_time, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Query
 from backend.models.pet import Pet as PetModel, get_streak_reward
 from common.config import settings
@@ -49,6 +49,7 @@ def get_pet_lang(pet) -> str:
         return pet.language
     return "en"
 
+
 def update_login_streak(pet) -> bool:
     """
     Обновляет стрик при заходе:
@@ -70,6 +71,12 @@ def update_login_streak(pet) -> bool:
 
     pet.last_streak_date = today_str
     return True
+
+
+def get_seconds_until_next_streak_reset() -> int:
+    now = datetime.now(timezone.utc)
+    next_midnight = datetime.combine(now.date() + timedelta(days=1), dt_time.min, tzinfo=timezone.utc)
+    return max(0, int((next_midnight - now).total_seconds()))
 
 
 # def check_and_reset_tasks(pet) -> bool:
@@ -151,8 +158,13 @@ async def get_pet(tg_id: int, device_id: str = Query(None)):
     mood = await Mood.get_or_none(pet=pet)
     data = {field: getattr(pet, field) for field in pet._meta.fields_map}
     data["mood_state"] = mood.state if mood else None
-    return data
 
+    today_str = date.today().isoformat()
+    can_claim = pet.streak_claimed_date != today_str
+    data["can_claim_streak"] = can_claim
+    data["streak_reset_in_seconds"] = 0 if can_claim else get_seconds_until_next_streak_reset()
+
+    return data
 
 
 @pet_router.post("/update")
@@ -420,7 +432,10 @@ async def claim_streak(tg_id: int):
         "exp": reward_cfg["exp"],
         "coins_left": pet.coins,
         "streak_claimed_date": pet.streak_claimed_date,
+        "can_claim_streak": False,
+        "streak_reset_in_seconds": get_seconds_until_next_streak_reset(),
     }
+
 
 @pet_router.post("/test-notification/{tg_id}")
 async def test_notification(tg_id: int):

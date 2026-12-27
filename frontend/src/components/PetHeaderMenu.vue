@@ -124,7 +124,7 @@ function getFanStyle(index, total, maxAngle = 40, maxDrop = 5, spreadX = -5) {
       <div v-else>
         <div v-if="canClaimStreak"
              class="absolute rounded-full animate-pulse p-0.5 w-8 h-8 left-0 -bottom-6 ">
-          <img class="relative" src="/gamePlay/calendar.webp" alt="">
+          <img class="relative" :src="`/gamePlay/calendar.webp?v=${APP_VERSION}`"  alt="">
         </div>
 
         <div class="flex justify-between items-center gap-2 py-2 px-5">

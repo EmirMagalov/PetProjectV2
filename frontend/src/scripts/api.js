@@ -4,13 +4,14 @@ import {ref} from "vue";
 import {syncFortuneTime} from "@/scripts/fortune.js";
 import i18n from "@/scripts/locales/i18n.js";
 import {syncMoodTime} from "@/scripts/mood.js";
-
+// import {syncStreakCountdown} from "@/scripts/streak.js";
 
 export const API_URL = import.meta.env.VITE_API_URL || '/api'
 export let tgId = import.meta.env.VITE_USER_ID || null
 export const isApiError = ref(false) // 👈 Флаг ошибки бэкенда
 export const errorMessage = ref('')  // 👈 Текст ошибки
 export const isLoading = ref(true)
+
 let isInitializing = false
 let isMaster = true
 let isDuplicate = false
@@ -174,6 +175,8 @@ export async function initGameData() {
                 gameData.login_streak = serverData.login_streak ?? 0
                 gameData.last_streak_date = serverData.last_streak_date || ''
                 gameData.streak_claimed_date = serverData.streak_claimed_date || ''
+                gameData.canClaimStreak = Boolean(serverData.can_claim_streak)
+                gameData.streakResetSeconds = Math.max(0, Number(serverData.streak_reset_in_seconds) || 0)
                 gameData.user_mood = serverData.mood_state || null
 
                 if (serverData.language) {

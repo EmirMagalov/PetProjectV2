@@ -134,6 +134,8 @@ export const defaultGameData = {
     season:getSeasonByMonth(new Date().getMonth() + 1),
     language: localStorage.getItem('user_language') || 'en',
     cart: {},
+    canClaimStreak: false,
+    streakResetSeconds: 0,
     isGameOver: false,
     daily_tasks: {
         feed: { progress: 0, claimed: false },

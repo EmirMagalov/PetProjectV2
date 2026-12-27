@@ -6,9 +6,7 @@ import {
   STREAK_REWARDS,
   canClaimStreak,
   claimStreakReward,
-  currentStreak,
-  currentStreakReward,
-  isClaimingStreak,
+  currentStreak, isClaimingStreak, remainingStreakSeconds, formattedStreakTimer,
 } from "@/scripts/streak.js";
 import {APP_VERSION} from "@/scripts/imageVersion.js";
 import {refreshWeatherLang, weatherData} from "@/scripts/weather.js";
@@ -37,7 +35,12 @@ const isDayClaimed = (index) => {
   return false;
 };
 
+const isDayClaimable = (index) => {
+  return index === activeDayIndex.value && canClaimStreak.value && !isClaimingStreak.value;
+};
+
 async function handleClaimStreak() {
+  if (!canClaimStreak.value || isClaimingStreak.value) return;
   claimFeedback.value = '';
   const res = await claimStreakReward();
   if (res?.success) {
@@ -91,7 +94,7 @@ function openBotForGeo() {
           @click.self="showStatsModal = false"
       >
         <div
-            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-5 w-full max-w-xs min-h-50 max-h-140 shadow-2xl relative flex flex-col justify-between">
+            class="bg-[#fff6ef] border-2 border-[#3399FF] rounded-3xl p-4 w-full max-w-xs min-h-50 max-h-140 shadow-2xl relative flex flex-col justify-between">
 
           <!-- Шапка: Переключатель вкладок + Кнопки смены языка -->
           <div class="flex flex-col gap-2 shrink-0">
@@ -157,8 +160,8 @@ function openBotForGeo() {
                   :class="activeTab === 'streak' ? 'bg-white text-gray-800 shadow-sm' : 'text-gray-600 hover:text-gray-800'"
               >
                 <span class="flex items-center justify-center gap-1">
-                  <img src="/gamePlay/calendar.webp" class="w-5" alt="">
-                  {{ $i18n.locale === 'ru' ? 'Стрик' : 'Streak' }}
+                  <img :src="`/gamePlay/calendar.webp?v=${APP_VERSION}`" class="w-5" alt="">
+                  {{ $i18n.locale === 'ru' ? 'Серия' : 'Streak' }}
                 </span>
 
                 <img
@@ -176,44 +179,43 @@ function openBotForGeo() {
             <!-- Вкладка "Стрик" -->
             <div v-if="activeTab === 'streak'" class="flex flex-col gap-2.5 mt-1">
               <!-- Карточка текущего стрика -->
-              <div class="flex items-center justify-center bg-gradient-to-r from-amber-100/90 to-sky-100/90 p-3 rounded-2xl border border-[#3399FF]/50">
+              <div class="flex items-center justify-center relative bg-gradient-to-r from-amber-100/90 to-sky-100/90 p-3 rounded-2xl border border-[#3399FF]/50">
                 <div class="text-center">
+                  <div
+                      v-if="remainingStreakSeconds > 0"
+                      class="text-[11px] absolute bottom-0 left-1/2 -translate-x-1/2 whitespace-nowrap font-bold text-[#3399FF] mt-0.5 tabular-nums"
+                  >
+                    {{ $i18n.locale === 'ru' ? `Следующая через ${formattedStreakTimer}` : `Next in ${formattedStreakTimer}` }}
+                  </div>
+
                   <div class="text-lg font-semibold text-gray-600">
                     {{ $i18n.locale === 'ru' ? 'Ежедневная серия' : 'Daily Streak' }}
                   </div>
-                  <div class="relative inline-flex items-center justify-center w-20 h-20 text-lg font-extrabold text-white text-shadow-md text-shadow-black">
-                    <img src="/gamePlay/calendar.webp" class="w-full h-full object-contain" alt="">
+                  <div class="relative inline-flex items-center justify-center w-20 h-20 text-lg font-extrabold text-black  text-shadow-md text-shadow-white">
+                    <img :src="`/gamePlay/calendar.webp?v=${APP_VERSION}`"  class="w-full h-full object-contain" alt="">
                     <span class="absolute inset-0 flex items-center justify-center pt-3 drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]">
-    {{ currentStreak }}
-  </span>
+                      {{ currentStreak }}
+                    </span>
                   </div>
-
                 </div>
-<!--                <div class="text-right">-->
-<!--                  <div class="text-[11px] font-semibold text-gray-600">-->
-<!--                    {{ $i18n.locale === 'ru' ? 'Награда дня' : 'Today reward' }}-->
-<!--                  </div>-->
-<!--                  <div class="flex items-center justify-end gap-1 text-sm font-bold text-amber-700">-->
-<!--                    <img :src="`/gamePlay/coin.webp?v=${APP_VERSION}`" alt="" width="16">-->
-<!--                    <span>+{{ currentStreakReward.coins }}</span>-->
-<!--                    <span class="text-xs text-sky-700">+{{ currentStreakReward.exp }} XP</span>-->
-<!--                  </div>-->
-<!--                </div>-->
               </div>
 
-              <!-- Сетка 7 дней: все ячейки одинакового размера -->
+              <!-- Сетка 7 дней: награда забирается нажатием по квадратику текущего дня -->
               <div class="grid grid-cols-3 gap-1.5 auto-rows-fr">
-                <div
+                <button
                     v-for="(item, idx) in STREAK_REWARDS"
                     :key="item.day"
+                    type="button"
+                    :disabled="!isDayClaimable(idx)"
+                    @click="handleClaimStreak"
                     class="relative overflow-hidden flex flex-col items-center justify-center h-18 px-1.5 py-2 rounded-2xl border text-center transition-all"
                     :class="[
                       idx === STREAK_REWARDS.length - 1 ? 'col-start-2' : '',
-                      idx === activeDayIndex && canClaimStreak
-                        ? 'bg-amber-100 border-amber-500 ring-2 ring-amber-300'
+                      isDayClaimable(idx)
+                        ? ' border-amber-500  ring-amber-300 cursor-pointer '
                         : isDayClaimed(idx)
-                          ? 'bg-emerald-50/90 border-emerald-300 opacity-85'
-                          : 'bg-white/70 border-[#f7c9a5]/60'
+                          ? 'bg-emerald-50/90 border-emerald-300 opacity-85 cursor-default'
+                          : 'bg-white/70 border-[#f7c9a5]/60 cursor-default'
                     ]"
                 >
                   <span class="text-[10px] font-bold text-gray-500 leading-tight">
@@ -221,7 +223,7 @@ function openBotForGeo() {
                   </span>
                   <div class="flex items-center justify-center gap-0.5 my-0.5">
                     <img :src="`/gamePlay/coin.webp?v=${APP_VERSION}`" alt="" width="13">
-                    <span class="text-xs font-extrabold text-gray-800">{{ item.coins }}</span>
+                    <span class="text-xs text-shadow-md text-shadow-white font-extrabold text-black">{{ item.coins }}</span>
                   </div>
                   <span class="text-[10px] font-semibold leading-tight text-sky-600">
                     {{ `+${item.exp} XP` }}
@@ -237,32 +239,26 @@ function openBotForGeo() {
                         class="w-full h-full object-contain p-1.5 opacity-90"
                     >
                   </div>
-                </div>
+                  <div
+                      v-if="isDayClaimable(idx)"
+                      class="absolute inset-0 animate-pulse bg-orange-400/10 flex items-center justify-center pointer-events-none"
+                  >
+                    <img
+                        :src="`/gamePlay/fire.webp?v=${APP_VERSION}`"
+                        alt=""
+                        class="w-full h-full object-contain p-1.5 opacity-20 "
+                    >
+                  </div>
+                </button>
               </div>
 
-              <!-- Кнопка получения награды -->
-              <button
-                  @click="handleClaimStreak"
-                  :disabled="!canClaimStreak || isClaimingStreak"
-                  class="w-full py-2.5 rounded-2xl font-bold text-sm border transition-all active:scale-95"
-                  :class="canClaimStreak
-                    ? 'bg-amber-400 hover:bg-amber-500 text-gray-900 border-amber-600 shadow-md'
-                    : 'bg-gray-200/80 text-gray-500 border-gray-300 cursor-not-allowed'"
-              >
-                <span v-if="isClaimingStreak">
-                  {{ $i18n.locale === 'ru' ? 'Получаем...' : 'Claiming...' }}
-                </span>
-                <span v-else-if="canClaimStreak">
-                  {{ $i18n.locale === 'ru' ? 'Забрать награду' : 'Claim reward' }}
-                </span>
-                <span v-else>
-                  {{ $i18n.locale === 'ru' ? 'Награда за сегодня получена' : 'Claimed for today' }}
-                </span>
-              </button>
+<!--              <div v-if="claimFeedback" class="text-center text-xs font-bold text-emerald-700">-->
+<!--                {{ claimFeedback }}-->
+<!--              </div>-->
+<!--              <div v-else-if="isClaimingStreak" class="text-center text-xs font-semibold text-gray-500">-->
+<!--                {{ $i18n.locale === 'ru' ? 'Получаем...' : 'Claiming...' }}-->
+<!--              </div>-->
 
-              <div v-if="claimFeedback" class="text-center text-xs font-bold text-emerald-700">
-                {{ claimFeedback }}
-              </div>
             </div>
 
             <!-- Вкладка "Сведения" -->
